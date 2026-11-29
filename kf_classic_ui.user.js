@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         KF 绯月论坛经典旧版界面（融合 KFOnline 助手）
 // @namespace    https://bbs.kfpromax.com/
-// @version      2.2.0
-// @description  同时支持电脑版与手机版：还原绯月论坛经典旧版界面与白底环绕自选等级色楼层，支持自定义背景与首页小游戏原版化自动折叠；融合 KFOnline 助手常用功能，可在油猴菜单一键开关以避让原版插件。
+// @version      2.2.1
+// @description  还原绯月论坛电脑版与手机版经典旧版界面，支持自定义背景（兼容护眼扩展）与小游戏自动折叠；融合 KFOnline 助手常用功能，可在油猴菜单一键开关避让原版插件。
 // @author       Saito-Sakuya
 // @license      MIT
 // @homepageURL  https://github.com/Saito-Sakuya/kf-classic-ui

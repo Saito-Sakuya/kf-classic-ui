@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         KF 绯月论坛经典旧版界面（融合 KFOnline 助手）
 // @namespace    https://bbs.kfpromax.com/
-// @version      2.2.2
+// @version      2.2.3
 // @description  还原绯月论坛电脑版与手机版经典旧版界面，支持自定义背景（兼容护眼扩展）与小游戏自动折叠；融合 KFOnline 助手常用功能，可在油猴菜单一键开关避让原版插件。
 // @author       Saito-Sakuya
 // @license      MIT
@@ -3502,7 +3502,20 @@ img.pic { height: auto !important; max-height: 160px; }
 .katt_lab { padding: 1px 6px; background-color: #F5F5FF; border: 1px solid #CCCCFF; color: #3399FF; }
 .katt_btns a, .k_att_ops a { display: inline-block; padding: 2px 8px; border: 1px solid #CCCCFF; background-color: #FFFFFF; color: #0000CC !important; font-size: 12px; }
 #smiliebox { border: 1px solid #CCCCFF !important; padding: 6px !important; background-color: #FFFBF4; }
-#smiliebox img { width: 28px; height: 28px; margin: 2px; }
+#smiliebox img { width: 28px; height: 28px; margin: 2px; cursor: pointer; }
+#pw_box.menu, #menu_face.menu { max-width: calc(100vw - 16px) !important; box-sizing: border-box !important; }
+#pw_box #showface, #menu_face #showface { width: auto !important; max-width: 100% !important; }
+.kfc-m-emoji-box { margin: 6px 0 8px; padding: 6px 8px; background-color: #FFFBF4; border: 1px solid #CCCCFF; }
+.kfc-m-emoji-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.kfc-m-emoji-lbl { font-size: 12px; color: #666666; margin-right: 2px; }
+.kfc-m-emoji-btn { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 2px; margin: 0; background-color: #FFFFFF; border: 1px solid #DDDDFF; color: #353535; font-size: 11px; line-height: 1; cursor: pointer; -webkit-tap-highlight-color: rgba(51, 153, 255, 0.2); }
+.kfc-m-emoji-btn:active { background-color: #EEEEFF; border-color: #9191FF; }
+.kfc-m-emoji-btn img { width: 28px !important; height: 28px !important; max-width: none !important; display: block; pointer-events: none; }
+.kfc-m-emoji-more { margin-left: auto; padding: 0 8px; height: 28px; line-height: 26px; background-color: #F5F5FF; border: 1px solid #CCCCFF; color: #3399FF; font-size: 12px; font-weight: bold; font-family: inherit; cursor: pointer; }
+.kfc-m-emoji-more:active { background-color: #EEEEFF; color: #ff8f45; }
+.kfc-m-emoji-grid { display: none; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; margin-top: 6px; padding-top: 6px; border-top: 1px dashed #DDDDFF; }
+.kfc-m-emoji-grid.kfc-open { display: grid; }
+.kfc-m-emoji-grid .kfc-m-emoji-btn { width: 100%; height: 36px; }
 
 /* 自助评分页（kf_fw_1wkfb.php） */
 .k_pf { background-color: #FFFFFF; border: 1px solid #CCCCFF; margin: 0 0 8px; padding: 12px; }
@@ -5367,6 +5380,195 @@ table.thread2, table[width="100%"][cellspacing="0"] {
 		});
 	}
 
+	/* 手机版小企鹅表情选择器（适配 2026-11 手机版快速回帖 .k_fp 与发帖页 .k_post / 遗留 #smiliebox） */
+	var KF_PENGUIN_QUICK = [
+		{ code: 57, name: '高兴' },
+		{ code: 41, name: '大笑' },
+		{ code: 44, name: '锤地' },
+		{ code: 42, name: '不语' },
+		{ code: 36, name: '喝茶' },
+		{ code: 38, name: '睡觉' },
+		{ code: 43, name: '受伤' }
+	];
+	var KF_PENGUIN_ALL = [
+		46, 35, 36, 37, 38, 39, 40, 41,
+		42, 43, 44, 45, 34, 47, 48, 49,
+		50, 51, 52, 53, 54, 55, 56, 57,
+		22, 11, 12, 13, 14, 15, 16, 17,
+		18, 19, 20, 21, 10, 23, 24, 25,
+		26, 27, 28, 29, 30, 31, 32, 33
+	];
+
+	function detectKfImgPath() {
+		try {
+			if (typeof window.imgpath === 'string' && /^\d+$/.test(window.imgpath)) return window.imgpath;
+		} catch (e) {}
+		var imgs = document.querySelectorAll('img[src]');
+		for (var i = 0; i < imgs.length; i++) {
+			var src = imgs[i].getAttribute('src') || '';
+			var m = src.match(/(?:^|\/)(\d{8,12})\/(?:post\/smile|upload|wind)\//);
+			if (m) return m[1];
+		}
+		var scripts = document.querySelectorAll('script:not([src])');
+		for (var j = 0; j < scripts.length; j++) {
+			var sm = (scripts[j].textContent || '').match(/\bimgpath\s*=\s*['"](\d+)['"]/);
+			if (sm) return sm[1];
+		}
+		return '1795525237';
+	}
+
+	function penguinImgSrc(imgPath, code) {
+		var n = code - 9;
+		return imgPath + '/post/smile/em/em' + (n < 10 ? '0' + n : '' + n) + '.gif';
+	}
+
+	function insertSmileToTextarea(ta, code) {
+		if (!ta) return;
+		var tag = ' [s:' + code + '] ';
+		var start = typeof ta.selectionStart === 'number' ? ta.selectionStart : ta.value.length;
+		var end = typeof ta.selectionEnd === 'number' ? ta.selectionEnd : ta.value.length;
+		ta.value = ta.value.slice(0, start) + tag + ta.value.slice(end);
+		ta.focus();
+		var pos = start + tag.length;
+		try { ta.setSelectionRange(pos, pos); } catch (e) {}
+		try { ta.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) {}
+	}
+
+	function createPenguinBtn(imgPath, code, label) {
+		var btn = document.createElement('button');
+		btn.type = 'button';
+		btn.className = 'kfc-m-emoji-btn';
+		btn.dataset.smileCode = String(code);
+		btn.title = (label ? label + ' ' : '') + '[s:' + code + ']';
+		var img = document.createElement('img');
+		img.src = penguinImgSrc(imgPath, code);
+		img.alt = label || ('[s:' + code + ']');
+		img.loading = 'lazy';
+		img.onerror = function () {
+			btn.textContent = label || ('s:' + code);
+		};
+		btn.appendChild(img);
+		return btn;
+	}
+
+	function mountMobilePenguinPicker() {
+		if (!isMobilePage) return;
+		var path = location.pathname;
+		if (path !== '/read.php' && path !== '/post.php') return;
+
+		var imgPath = detectKfImgPath();
+
+		// 情况 1：页面已有遗留 #smiliebox（如旧版 post.php），修复移动端点击插入并将“[更多]”改为原位展开全部 48 个小企鹅表情
+		var smilieBox = document.getElementById('smiliebox');
+		var mainTa = document.querySelector('textarea[name="atc_content"]');
+		if (smilieBox && mainTa && smilieBox.dataset.kfcEmojiFixed !== '1') {
+			smilieBox.dataset.kfcEmojiFixed = '1';
+			smilieBox.addEventListener('click', function (e) {
+				var img = e.target && e.target.closest ? e.target.closest('img') : null;
+				if (!img) return;
+				var oc = img.getAttribute('onclick') || '';
+				var m = oc.match(/addsmile\((\d+)\)/);
+				if (m) {
+					e.preventDefault();
+					e.stopPropagation();
+					insertSmileToTextarea(mainTa, m[1]);
+				}
+			}, true);
+
+			var moreLink = smilieBox.querySelector('#td_face');
+			if (moreLink) {
+				var inlineGrid = document.createElement('div');
+				inlineGrid.className = 'kfc-m-emoji-grid';
+				KF_PENGUIN_ALL.forEach(function (code) {
+					inlineGrid.appendChild(createPenguinBtn(imgPath, code, ''));
+				});
+				inlineGrid.addEventListener('click', function (e) {
+					var btn = e.target && e.target.closest ? e.target.closest('.kfc-m-emoji-btn') : null;
+					if (btn && btn.dataset.smileCode) {
+						e.preventDefault();
+						insertSmileToTextarea(mainTa, btn.dataset.smileCode);
+					}
+				});
+				smilieBox.appendChild(inlineGrid);
+
+				moreLink.removeAttribute('onclick');
+				moreLink.addEventListener('click', function (e) {
+					e.preventDefault();
+					e.stopPropagation();
+					var opened = inlineGrid.classList.toggle('kfc-open');
+					moreLink.textContent = opened ? '[收起]' : '[更多]';
+				}, true);
+			}
+			return;
+		}
+
+		// 情况 2：新版手机快速回帖（.k_fp）与新版手机发帖页（.k_post / .k_ed_bar）无小企鹅表情选择器，直接在输入框上方挂载触控友好的小企鹅表情条
+		document.querySelectorAll('textarea[name="atc_content"]').forEach(function (ta) {
+			if (ta.dataset.kfcEmojiMounted === '1') return;
+			ta.dataset.kfcEmojiMounted = '1';
+
+			var box = document.createElement('div');
+			box.className = 'kfc-m-emoji-box';
+
+			var bar = document.createElement('div');
+			bar.className = 'kfc-m-emoji-bar';
+			var lbl = document.createElement('span');
+			lbl.className = 'kfc-m-emoji-lbl';
+			lbl.textContent = '表情';
+			bar.appendChild(lbl);
+
+			KF_PENGUIN_QUICK.forEach(function (item) {
+				bar.appendChild(createPenguinBtn(imgPath, item.code, item.name));
+			});
+
+			var moreBtn = document.createElement('button');
+			moreBtn.type = 'button';
+			moreBtn.className = 'kfc-m-emoji-more';
+			moreBtn.textContent = '全部 ▾';
+			bar.appendChild(moreBtn);
+			box.appendChild(bar);
+
+			var grid = document.createElement('div');
+			grid.className = 'kfc-m-emoji-grid';
+			var gridBuilt = false;
+			box.appendChild(grid);
+
+			moreBtn.addEventListener('click', function (e) {
+				e.preventDefault();
+				if (!gridBuilt) {
+					gridBuilt = true;
+					KF_PENGUIN_ALL.forEach(function (code) {
+						grid.appendChild(createPenguinBtn(imgPath, code, ''));
+					});
+				}
+				var opened = grid.classList.toggle('kfc-open');
+				moreBtn.textContent = opened ? '收起 ▴' : '全部 ▾';
+			});
+
+			box.addEventListener('click', function (e) {
+				var btn = e.target && e.target.closest ? e.target.closest('.kfc-m-emoji-btn') : null;
+				if (btn && btn.dataset.smileCode) {
+					e.preventDefault();
+					insertSmileToTextarea(ta, btn.dataset.smileCode);
+				}
+			});
+
+			// 若页面编辑器工具栏已有「表情」按钮（data-act="emoji" / showDefault），同步联动展开内联小企鹅面板
+			var form = ta.closest('form') || document;
+			form.querySelectorAll('[data-act="emoji"], [onclick*="showDefault"]').forEach(function (eb) {
+				if (eb.dataset.kfcEmojiHooked === '1') return;
+				eb.dataset.kfcEmojiHooked = '1';
+				eb.addEventListener('click', function (e) {
+					e.preventDefault();
+					e.stopPropagation();
+					moreBtn.click();
+				}, true);
+			});
+
+			ta.parentNode.insertBefore(box, ta);
+		});
+	}
+
 	function initMobileKFOnline(user, path, blockedUsers, blockedKws, followUsers, memoMap) {
 		// 1. 顶部快捷助手抽屉（兜底补齐）& 退出登录二次确认
 		mountMobileFastNav();
@@ -6005,7 +6207,7 @@ table.thread2, table[width="100%"][cellspacing="0"] {
 					node.id === 'kfc-m-goto' ||
 					node.id === 'kfc-m-bg-entry' ||
 					node.id === 'kfc-m-cfg-entry' ||
-					(node.classList && (node.classList.contains('kfc-kfol-end') || node.classList.contains('kfc-kfol-tpages')))
+					(node.classList && (node.classList.contains('kfc-kfol-end') || node.classList.contains('kfc-kfol-tpages') || node.classList.contains('kfc-m-emoji-box')))
 				) continue;
 				cleanBeautifyEffects(node);
 			}
@@ -6021,6 +6223,7 @@ table.thread2, table[width="100%"][cellspacing="0"] {
 		}
 		if (isMobilePage) {
 			mountMobileFastNav();
+			mountMobilePenguinPicker();
 		} else {
 			var g26 = document.getElementById('k_g26');
 			if (g26) enhanceGame2026(g26);
@@ -6040,6 +6243,7 @@ table.thread2, table[width="100%"][cellspacing="0"] {
 		disableBeautifyStyleSheets();
 		if (isMobilePage) {
 			mountMobileFastNav();
+			mountMobilePenguinPicker();
 		} else {
 			var g26 = document.getElementById('k_g26');
 			if (g26) enhanceGame2026(g26);

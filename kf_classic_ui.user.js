@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         KF 绯月论坛经典旧版界面（融合 KFOnline 助手）
 // @namespace    https://bbs.kfpromax.com/
-// @version      2.2.3
+// @version      2.2.4
 // @description  还原绯月论坛电脑版与手机版经典旧版界面，支持自定义背景（兼容护眼扩展）与小游戏自动折叠；融合 KFOnline 助手常用功能，可在油猴菜单一键开关避让原版插件。
 // @author       Saito-Sakuya
 // @license      MIT
@@ -3510,10 +3510,10 @@ img.pic { height: auto !important; max-height: 160px; }
 .kfc-m-emoji-lbl { font-size: 12px; color: #666666; margin-right: 2px; }
 .kfc-m-emoji-btn { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 2px; margin: 0; background-color: #FFFFFF; border: 1px solid #DDDDFF; color: #353535; font-size: 11px; line-height: 1; cursor: pointer; -webkit-tap-highlight-color: rgba(51, 153, 255, 0.2); }
 .kfc-m-emoji-btn:active { background-color: #EEEEFF; border-color: #9191FF; }
-.kfc-m-emoji-btn img { width: 28px !important; height: 28px !important; max-width: none !important; display: block; pointer-events: none; }
+.kfc-m-emoji-btn img { width: 28px !important; height: 28px !important; max-width: none !important; object-fit: contain; display: block; pointer-events: none; }
 .kfc-m-emoji-more { margin-left: auto; padding: 0 8px; height: 28px; line-height: 26px; background-color: #F5F5FF; border: 1px solid #CCCCFF; color: #3399FF; font-size: 12px; font-weight: bold; font-family: inherit; cursor: pointer; }
 .kfc-m-emoji-more:active { background-color: #EEEEFF; color: #ff8f45; }
-.kfc-m-emoji-grid { display: none; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; margin-top: 6px; padding-top: 6px; border-top: 1px dashed #DDDDFF; }
+.kfc-m-emoji-grid { display: none; grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)); gap: 4px; margin-top: 6px; padding-top: 6px; border-top: 1px dashed #DDDDFF; }
 .kfc-m-emoji-grid.kfc-open { display: grid; }
 .kfc-m-emoji-grid .kfc-m-emoji-btn { width: 100%; height: 36px; }
 
@@ -5400,26 +5400,31 @@ table.thread2, table[width="100%"][cellspacing="0"] {
 	];
 
 	function detectKfImgPath() {
-		try {
-			if (typeof window.imgpath === 'string' && /^\d+$/.test(window.imgpath)) return window.imgpath;
-		} catch (e) {}
-		var imgs = document.querySelectorAll('img[src]');
-		for (var i = 0; i < imgs.length; i++) {
-			var src = imgs[i].getAttribute('src') || '';
-			var m = src.match(/(?:^|\/)(\d{8,12})\/(?:post\/smile|upload|wind)\//);
-			if (m) return m[1];
-		}
+		// 1. 优先从页面内联脚本读取 var imgpath（注意：头像使用另一组目录如 1795525637/upload/，绝不能匹配 /upload/！）
 		var scripts = document.querySelectorAll('script:not([src])');
 		for (var j = 0; j < scripts.length; j++) {
-			var sm = (scripts[j].textContent || '').match(/\bimgpath\s*=\s*['"](\d+)['"]/);
-			if (sm) return sm[1];
+			var sm = (scripts[j].textContent || '').match(/\bimgpath\s*=\s*['"]([^'"]+)['"]/);
+			if (sm && sm[1]) return sm[1].replace(/^\/+|\/+$/g, '');
 		}
+		// 2. 其次仅匹配页面已有的表情图路径 /post/smile/
+		var imgs = document.querySelectorAll('img[src*="/post/smile/"]');
+		for (var i = 0; i < imgs.length; i++) {
+			var src = imgs[i].getAttribute('src') || '';
+			var m = src.match(/(?:^|\/)([^\/]+)\/post\/smile\//);
+			if (m && m[1]) return m[1];
+		}
+		// 3. 兜底 window.imgpath（非沙箱环境）与当前站内默认目录
+		try {
+			if (typeof window.imgpath === 'string' && window.imgpath) return window.imgpath.replace(/^\/+|\/+$/g, '');
+		} catch (e) {}
 		return '1795525237';
 	}
 
 	function penguinImgSrc(imgPath, code) {
 		var n = code - 9;
-		return imgPath + '/post/smile/em/em' + (n < 10 ? '0' + n : '' + n) + '.gif';
+		var clean = String(imgPath || '1795525237').replace(/^\/+|\/+$/g, '');
+		var prefix = /^https?:\/\//i.test(clean) ? clean : '/' + clean;
+		return prefix + '/post/smile/em/em' + (n < 10 ? '0' + n : '' + n) + '.gif';
 	}
 
 	function insertSmileToTextarea(ta, code) {
@@ -5443,8 +5448,12 @@ table.thread2, table[width="100%"][cellspacing="0"] {
 		var img = document.createElement('img');
 		img.src = penguinImgSrc(imgPath, code);
 		img.alt = label || ('[s:' + code + ']');
-		img.loading = 'lazy';
 		img.onerror = function () {
+			if (!img.dataset.retried && imgPath !== '1795525237') {
+				img.dataset.retried = '1';
+				img.src = penguinImgSrc('1795525237', code);
+				return;
+			}
 			btn.textContent = label || ('s:' + code);
 		};
 		btn.appendChild(img);

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         KF 绯月论坛经典旧版界面（融合 KFOnline 助手）
 // @namespace    https://bbs.kfpromax.com/
-// @version      2.2.4
+// @version      2.2.5
 // @description  还原绯月论坛电脑版与手机版经典旧版界面，支持自定义背景（兼容护眼扩展）与小游戏自动折叠；融合 KFOnline 助手常用功能，可在油猴菜单一键开关避让原版插件。
 // @author       Saito-Sakuya
 // @license      MIT
@@ -726,8 +726,9 @@ html .ind_op {
 	font-size: 12px !important;
 	color: #666666 !important;
 }
-/* 自助评分按钮仅保留简洁标题，隐藏新版营销副文案 */
-.ind_op[href*="kf_fw_1wkfb"] .ind_op_tx i {
+/* 自助评分与物品争夺按钮仅保留简洁标题，隐藏新版营销副文案 */
+.ind_op[href*="kf_fw_1wkfb"] .ind_op_tx i,
+.ind_op[href*="kf_fw_ig_index"] .ind_op_tx i {
 	display: none !important;
 }
 /* KFB 与贡献之间用经典竖线分隔 */
@@ -1754,8 +1755,14 @@ html .kshs_body { background: #FFFBF4; border: 1px solid #CCCCFF !important; bor
 .k_prf_meta { margin-top: 6px; font-size: 13px; color: #666666; }
 .k_prf_ban { margin-top: 8px; font-size: 13px; font-weight: bold; color: #ff0000; background: #FFF5F5; border: 1px solid #FFCCCC; padding: 5px 10px; }
 .k_prf_ops { flex: 0 0 auto; width: 140px; display: grid; grid-template-columns: 1fr; gap: 6px; }
-.k_prf_btn { display: block; text-align: center; line-height: 28px; height: 28px; font-size: 13px; color: #0000CC; background: #FFFFFF; border: 1px solid #DDDDFF; }
+.k_prf_btn { display: block; box-sizing: border-box; width: 100%; padding: 0 6px; text-align: center; line-height: 28px; height: 28px; font-size: 13px; color: #0000CC; background: #FFFFFF; border: 1px solid #DDDDFF; cursor: pointer; font-family: inherit; }
 .k_prf_btn:hover { color: #ff8f45; background: #EEEEFF; border-color: #CCCCFF; text-decoration: none; }
+.k_prf_btn.kfc-prf-blocked { color: #CC3333; background: #FFF5F5; border-color: #FFCCCC; font-weight: bold; }
+.k_prf_btn.kfc-prf-blocked:hover { color: #FF0000; background: #FFEAEA; border-color: #FFAAAA; }
+.k_prf_btn.kfc-prf-followed { color: #2E7D32; background: #F0FFF0; border-color: #A8D8A8; font-weight: bold; }
+.k_prf_btn.kfc-prf-followed:hover { color: #1B5E20; background: #E4FCE4; border-color: #88C888; }
+.kfc-prf-tag-blocked { display: inline-block; font-size: 11px; font-weight: bold; color: #CC3333; background: #FFF5F5; border: 1px solid #FFCCCC; padding: 0 6px; line-height: 18px; vertical-align: middle; }
+.kfc-prf-tag-followed { display: inline-block; font-size: 11px; font-weight: bold; color: #2E7D32; background: #F0FFF0; border: 1px solid #A8D8A8; padding: 0 6px; line-height: 18px; vertical-align: middle; }
 .k_prf_sec { margin: 14px 0 8px; font-size: 14px; font-weight: bold; color: #3399FF; padding-left: 8px; border-left: 3px solid #9191FF; }
 .k_prf_grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 24px; }
 .k_prf_item { display: flex; align-items: center; font-size: 13px; line-height: 28px; border-bottom: 1px dashed #DDDDFF; min-width: 0; }
@@ -3415,9 +3422,13 @@ img.pic { height: auto !important; max-height: 160px; }
 .k_prof_mark_lv { background-color: #9191FF; border-color: #8080FF; color: #FFFFFF; }
 .k_prof_sub { margin-top: 5px; font-size: 12px; color: #666666; word-break: break-word; }
 .k_prof_ban { margin-top: 8px; padding: 6px 8px; background-color: #FFF5F5; border: 1px solid #FFCCCC; color: #ff0000; font-size: 12px; }
-.k_prof_acts { display: flex; gap: 6px; margin-top: 10px; }
-.k_prof_act { flex: 1 1 0; padding: 7px 6px; text-align: center; background-color: #FFFFFF; border: 1px solid #DDDDFF; color: #0000CC; font-size: 13px; white-space: nowrap; }
+.k_prof_acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.k_prof_act { flex: 1 1 30%; box-sizing: border-box; padding: 7px 6px; text-align: center; background-color: #FFFFFF; border: 1px solid #DDDDFF; color: #0000CC; font-size: 13px; font-family: inherit; white-space: nowrap; cursor: pointer; }
 .k_prof_act_main { background-color: #9191FF; border-color: #8080FF; color: #FFFFFF !important; font-weight: bold; }
+.k_prof_act.kfc-prf-blocked { color: #CC3333; background-color: #FFF5F5; border-color: #FFCCCC; font-weight: bold; }
+.k_prof_act.kfc-prf-followed { color: #2E7D32; background-color: #F0FFF0; border-color: #A8D8A8; font-weight: bold; }
+.kfc-prf-tag-blocked { display: inline-block; margin-left: 4px; padding: 0 5px; font-size: 11px; font-weight: bold; color: #CC3333; background-color: #FFF5F5; border: 1px solid #FFCCCC; vertical-align: middle; }
+.kfc-prf-tag-followed { display: inline-block; margin-left: 4px; padding: 0 5px; font-size: 11px; font-weight: bold; color: #2E7D32; background-color: #F0FFF0; border: 1px solid #A8D8A8; vertical-align: middle; }
 .k_prof_hd { padding: 0 0 6px 8px; margin-bottom: 8px; border-left: 3px solid #9191FF; font-size: 13px; font-weight: bold; color: #3399FF; }
 .k_prof_grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background-color: #DDDDFF; border: 1px solid #DDDDFF; }
 .k_prof_cell { background-color: #FFFFFF; padding: 8px 10px; min-width: 0; }
@@ -4294,6 +4305,11 @@ table.thread2, table[width="100%"][cellspacing="0"] {
 			var g26 = root.id === 'k_g26' ? root : (root.querySelector ? root.querySelector('#k_g26') : null);
 			if (g26) enhanceGame2026(g26);
 
+			// 7.5 首页右侧栏补全「物品争夺」入口（等 .ind_prog 出现时说明 .ind_ops 原生项已解析完毕，避免顺序错位或重复）
+			if (root.classList && root.classList.contains('ind_prog') || (root.querySelector && root.querySelector('.ind_prog'))) {
+				mountZhengduoEntry(document.querySelector('.ind_ops'));
+			}
+
 			// 8. 左侧栏 (.kf_ils) 注入自定义背景设置条
 			var ils = root.classList && root.classList.contains('kf_ils')
 				? root
@@ -4800,6 +4816,19 @@ table.thread2, table[width="100%"][cellspacing="0"] {
 		}, true);
 	}
 
+	function mountZhengduoEntry(indOps) {
+		if (!ENABLED || isMobilePage || !indOps) return;
+		if (indOps.querySelector('a[href*="kf_fw_ig_index"]')) return;
+		var a = document.createElement('a');
+		a.href = 'kf_fw_ig_index.php';
+		a.title = '前往经典物品争夺（旧争夺）';
+		a.className = 'ind_op kfc-zd-op';
+		a.innerHTML =
+			'<span class="ind_op_ico c-violet">⚔</span>' +
+			'<span class="ind_op_tx"><b>物品争夺</b><i>经典楼层争夺与商店</i></span>';
+		indOps.appendChild(a);
+	}
+
 	/* =========================================================================
 	 * 四、集成 KFOnline 助手核心功能（已适配 2026-11 新版 DOM；可在油猴菜单一键关闭以避让原版插件）
 	 * ========================================================================= */
@@ -4967,7 +4996,7 @@ table.thread2, table[width="100%"][cellspacing="0"] {
 						'<div class="kfc-kfol-inp-row"><label>自定义本人等级色</label><input type="text" data-s="customMySmColor" placeholder="留空不改，例如 #009CFF（仅自己可见）"></div>' +
 					'</fieldset>' +
 					'<fieldset><legend>屏蔽 / 关注 / 用户备注</legend>' +
-						'<div class="kfc-kfol-inp-row"><label>屏蔽用户名</label><input type="text" data-s="blockUsers" placeholder="多个用逗号分隔，例如 用户名1, 用户名2"></div>' +
+						'<div class="kfc-kfol-inp-row"><label>屏蔽用户名</label><textarea rows="2" data-s="blockUsers" placeholder="多个用逗号或换行分隔；也可在用户资料页点击「屏蔽该用户」一键加入"></textarea></div>' +
 						'<div class="kfc-kfol-inp-row"><label>屏蔽标题关键词</label><input type="text" data-s="blockKeywords" placeholder="多个用逗号分隔"></div>' +
 						'<div class="kfc-kfol-inp-row"><label>关注高亮用户</label><input type="text" data-s="followUsers" placeholder="多个用逗号分隔，帖子页高亮其楼层"></div>' +
 						'<div class="kfc-kfol-inp-row"><label>用户备注</label><textarea rows="2" data-s="userMemos" placeholder="每行一条：用户名=备注"></textarea></div>' +
@@ -5035,6 +5064,7 @@ table.thread2, table[width="100%"][cellspacing="0"] {
 				'<li><a href="kf_growup.php">神秘奖励/升级</a></li>' +
 				'<li><a href="kf_lv200.php">每日进度分</a></li>' +
 				'<li><a href="kf_fw_1wkfb.php">自助评分</a></li>' +
+				'<li><a href="kf_fw_ig_index.php">物品争夺</a></li>' +
 				'<li><a href="fyg_sjcdwj.php?go=play&amp;xl=2" target="_blank">咕咕镇</a></li>' +
 				'<li><a href="game2026_me.php">迎新对战档案</a></li>' +
 				'<li><a href="profile.php?action=favor">我的收藏夹</a></li>' +
@@ -5208,6 +5238,7 @@ table.thread2, table[width="100%"][cellspacing="0"] {
 			'<a href="kf_growup.php">神秘奖励</a>' +
 			'<a href="kf_lv200.php">每日进度</a>' +
 			'<a href="kf_fw_1wkfb.php">自助评分</a>' +
+			'<a href="kf_fw_ig_index.php">物品争夺</a>' +
 			'<a href="fyg_sjcdwj.php?go=play&amp;xl=2" target="_blank">咕咕镇</a>' +
 			'<a href="game2026_me.php">迎新档案</a>' +
 			'<a href="kf_share.php">最新共享</a>' +
@@ -5839,6 +5870,171 @@ table.thread2, table[width="100%"][cellspacing="0"] {
 		}
 	}
 
+	/* 用户资料页（profile.php?action=show）一键屏蔽 / 关注 / 备注（电脑版 + 手机版） */
+	function toggleUserInCfgList(key, username) {
+		KFOL_CFG = loadKfolCfg();
+		var list = parseList(KFOL_CFG[key]);
+		var lower = username.toLowerCase();
+		var exists = false;
+		var next = [];
+		for (var i = 0; i < list.length; i++) {
+			if (list[i].toLowerCase() === lower) {
+				exists = true;
+			} else {
+				next.push(list[i]);
+			}
+		}
+		if (!exists) next.push(username);
+		KFOL_CFG[key] = next.join(', ');
+		saveKfolCfg(KFOL_CFG);
+		kfolBlockedUsers = parseList(KFOL_CFG.blockUsers).map(function (s) { return s.toLowerCase(); });
+		return !exists;
+	}
+
+	function setUserMemoInCfg(username, memoText) {
+		KFOL_CFG = loadKfolCfg();
+		var map = parseMemoMap(KFOL_CFG.userMemos);
+		var clean = String(memoText || '').trim();
+		if (clean) {
+			map[username] = clean;
+		} else {
+			delete map[username];
+		}
+		var lines = [];
+		Object.keys(map).forEach(function (k) {
+			if (k && map[k]) lines.push(k + '=' + map[k]);
+		});
+		KFOL_CFG.userMemos = lines.join('\n');
+		saveKfolCfg(KFOL_CFG);
+		return clean;
+	}
+
+	function extractProfileUsername(nameEl) {
+		if (!nameEl) return '';
+		var clone = nameEl.cloneNode(true);
+		clone.querySelectorAll('.k_prf_badge, .k_prof_mark, .kfc-kfol-memo, .kfc-prf-tag-blocked, .kfc-prf-tag-followed').forEach(function (n) {
+			n.remove();
+		});
+		return (clone.textContent || '').replace(/\s+/g, ' ').trim();
+	}
+
+	function mountProfileUserActions(user) {
+		if (!KFOL_ENABLED || location.pathname !== '/profile.php') return;
+		var isMob = isMobilePage;
+		var card = isMob ? document.querySelector('.k_prof') : document.querySelector('.k_prf');
+		if (!card || card.dataset.kfcPrfMounted === '1') return;
+
+		var nameEl = card.querySelector(isMob ? '.k_prof_name' : '.k_prf_name');
+		var opsEl = card.querySelector(isMob ? '.k_prof_acts' : '.k_prf_ops');
+		if (!nameEl || !opsEl) return;
+
+		var targetName = extractProfileUsername(nameEl);
+		if (!targetName) return;
+
+		var urlParams = new URLSearchParams(location.search);
+		var targetUid = urlParams.get('uid') || '';
+		if (!targetUid) {
+			var msgLink = opsEl.querySelector('a[href*="touid="], a[href*="authorid="]');
+			if (msgLink) {
+				var m = (msgLink.getAttribute('href') || '').match(/(?:touid|authorid)=(\d+)/);
+				if (m) targetUid = m[1];
+			}
+		}
+		// 本人资料页不显示屏蔽/关注按钮，避免误屏蔽自己
+		var isSelf = (user.uid && targetUid && user.uid === targetUid) ||
+			(user.name && targetName.toLowerCase() === user.name.toLowerCase());
+		if (isSelf) return;
+
+		card.dataset.kfcPrfMounted = '1';
+		var btnCls = isMob ? 'k_prof_act' : 'k_prf_btn';
+
+		var blockBtn = document.createElement('button');
+		blockBtn.type = 'button';
+		blockBtn.className = btnCls + ' kfc-prf-act';
+
+		var followBtn = document.createElement('button');
+		followBtn.type = 'button';
+		followBtn.className = btnCls + ' kfc-prf-act';
+
+		var memoBtn = document.createElement('button');
+		memoBtn.type = 'button';
+		memoBtn.className = btnCls + ' kfc-prf-act';
+
+		function syncState() {
+			var blocked = parseList(KFOL_CFG.blockUsers).some(function (u) { return u.toLowerCase() === targetName.toLowerCase(); });
+			var followed = parseList(KFOL_CFG.followUsers).some(function (u) { return u.toLowerCase() === targetName.toLowerCase(); });
+			var curMemo = parseMemoMap(KFOL_CFG.userMemos)[targetName] || '';
+
+			blockBtn.textContent = blocked ? '取消屏蔽' : (isMob ? '屏蔽用户' : '屏蔽该用户');
+			blockBtn.title = blocked ? '从 KFOnline 助手黑名单中移除该用户' : '加入 KFOnline 助手屏蔽黑名单（隐藏其主题与回帖）';
+			blockBtn.classList.toggle('kfc-prf-blocked', blocked);
+
+			followBtn.textContent = followed ? '取消关注' : (isMob ? '关注用户' : '关注该用户');
+			followBtn.title = followed ? '取消关注高亮该用户' : '加入关注列表（帖子页高亮其楼层）';
+			followBtn.classList.toggle('kfc-prf-followed', followed);
+
+			memoBtn.textContent = curMemo ? (isMob ? '改备注' : '修改备注') : (isMob ? '设备注' : '设置备注');
+			memoBtn.title = curMemo ? ('当前备注：' + curMemo + '（点击修改或清空）') : '为该用户设置本地备注（帖子页用户名旁显示）';
+
+			// 更新用户名旁的即时状态徽章
+			nameEl.querySelectorAll('.kfc-prf-tag-blocked, .kfc-prf-tag-followed, .kfc-kfol-memo').forEach(function (n) { n.remove(); });
+			if (blocked) {
+				var bt = document.createElement('span');
+				bt.className = 'kfc-prf-tag-blocked';
+				bt.textContent = '已屏蔽';
+				nameEl.appendChild(bt);
+			}
+			if (followed) {
+				var ft = document.createElement('span');
+				ft.className = 'kfc-prf-tag-followed';
+				ft.textContent = '已关注';
+				nameEl.appendChild(ft);
+			}
+			if (curMemo) {
+				var mt = document.createElement('span');
+				mt.className = 'kfc-kfol-memo';
+				mt.textContent = curMemo;
+				mt.title = '用户备注：' + curMemo;
+				nameEl.appendChild(mt);
+			}
+		}
+
+		blockBtn.addEventListener('click', function () {
+			var added = toggleUserInCfgList('blockUsers', targetName);
+			syncState();
+			showToast(added
+				? ('已将「' + targetName + '」加入屏蔽黑名单，其主题和回帖将被隐藏。')
+				: ('已将「' + targetName + '」移出屏蔽黑名单。')
+			);
+		});
+
+		followBtn.addEventListener('click', function () {
+			var added = toggleUserInCfgList('followUsers', targetName);
+			syncState();
+			showToast(added
+				? ('已关注「' + targetName + '」，帖子页将高亮其楼层。')
+				: ('已取消关注「' + targetName + '」。')
+			);
+		});
+
+		memoBtn.addEventListener('click', function () {
+			var cur = parseMemoMap(KFOL_CFG.userMemos)[targetName] || '';
+			var input = prompt('请输入「' + targetName + '」的用户备注（留空确定可清除备注）：', cur);
+			if (input === null) return;
+			var saved = setUserMemoInCfg(targetName, input);
+			syncState();
+			showToast(saved
+				? ('已保存「' + targetName + '」的备注：' + saved)
+				: ('已清除「' + targetName + '」的备注。')
+			);
+		});
+
+		opsEl.appendChild(blockBtn);
+		opsEl.appendChild(followBtn);
+		opsEl.appendChild(memoBtn);
+		syncState();
+	}
+
 	function initKFOnline() {
 		if (!KFOL_ENABLED || kfolInitialized) return;
 		kfolInitialized = true;
@@ -5849,6 +6045,11 @@ table.thread2, table[width="100%"][cellspacing="0"] {
 		var blockedKws = parseList(KFOL_CFG.blockKeywords).map(function (s) { return s.toLowerCase(); });
 		var followUsers = parseList(KFOL_CFG.followUsers).map(function (s) { return s.toLowerCase(); });
 		var memoMap = parseMemoMap(KFOL_CFG.userMemos);
+
+		// 用户资料页一键屏蔽 / 关注 / 备注（电脑版与手机版通用）
+		if (path === '/profile.php') {
+			mountProfileUserActions(user);
+		}
 
 		// 解除少于2字搜索限制（支持单字/短词搜索，电脑版与手机版通用）
 		document.querySelectorAll('form[action^="search.php"]').forEach(function (form) {
@@ -6216,7 +6417,7 @@ table.thread2, table[width="100%"][cellspacing="0"] {
 					node.id === 'kfc-m-goto' ||
 					node.id === 'kfc-m-bg-entry' ||
 					node.id === 'kfc-m-cfg-entry' ||
-					(node.classList && (node.classList.contains('kfc-kfol-end') || node.classList.contains('kfc-kfol-tpages') || node.classList.contains('kfc-m-emoji-box')))
+					(node.classList && (node.classList.contains('kfc-kfol-end') || node.classList.contains('kfc-kfol-tpages') || node.classList.contains('kfc-m-emoji-box') || node.classList.contains('kfc-zd-op') || node.classList.contains('kfc-prf-act')))
 				) continue;
 				cleanBeautifyEffects(node);
 			}
@@ -6236,6 +6437,8 @@ table.thread2, table[width="100%"][cellspacing="0"] {
 		} else {
 			var g26 = document.getElementById('k_g26');
 			if (g26) enhanceGame2026(g26);
+			var indOps = document.querySelector('.ind_ops');
+			if (indOps) mountZhengduoEntry(indOps);
 			var ils = document.querySelector('.kf_ils');
 			if (ils) mountThemePanel(ils);
 		}
@@ -6256,6 +6459,8 @@ table.thread2, table[width="100%"][cellspacing="0"] {
 		} else {
 			var g26 = document.getElementById('k_g26');
 			if (g26) enhanceGame2026(g26);
+			var indOps = document.querySelector('.ind_ops');
+			if (indOps) mountZhengduoEntry(indOps);
 		}
 		if (KFOL_ENABLED) initKFOnline();
 	});

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         KF 绯月论坛经典旧版界面（融合 KFOnline 助手）
 // @namespace    https://bbs.kfpromax.com/
-// @version      2.2.8
+// @version      2.2.9
 // @description  还原绯月论坛电脑版与手机版经典旧版界面，支持自定义背景（兼容护眼扩展）与小游戏自动折叠；融合 KFOnline 助手常用功能，可在油猴菜单一键开关避让原版插件。
 // @author       Saito-Sakuya
 // @license      MIT
@@ -2089,7 +2089,7 @@ a.k_msg_tab:hover { color: #ff8f45; background: #EEEEFF; text-decoration: none; 
 	display: grid;
 	grid-template-columns: repeat(3, minmax(0, 1fr));
 	gap: 6px;
-	margin-top: 6px;
+	margin: 0 0 8px;
 }
 .kfc-preset-wrap {
 	position: relative;
@@ -4363,7 +4363,7 @@ html body .k_tl_row.kfc-kfol-follow {
 			var pAlpha = Math.max(40, Math.min(100, Number(theme.panelOpacity != null ? theme.panelOpacity : 96))) / 100;
 			var postAlpha = Math.max(40, Math.min(100, Number(theme.postOpacity != null ? theme.postOpacity : 96))) / 100;
 			var mainBg = 'rgba(255, 251, 244, ' + pAlpha.toFixed(2) + ')';
-			var readAllDivAlpha = postAlpha < 0.95 ? Math.min(pAlpha, Math.max(0.12, postAlpha * 0.45)) : pAlpha;
+			var readAllDivAlpha = Math.max(0.30, postAlpha - 0.10);
 			var readMainBg = 'rgba(255, 251, 244, ' + readAllDivAlpha.toFixed(2) + ')';
 			var postWhiteBg = 'rgba(255, 255, 255, ' + postAlpha.toFixed(2) + ')';
 			var postCreamBg = 'rgba(255, 251, 244, ' + postAlpha.toFixed(2) + ')';
@@ -4496,7 +4496,7 @@ html body .k_tl_row.kfc-kfol-follow {
 				baseStyleInjected = true;
 			}
 			// 远端自定义背景图在 document-start 立刻发出预加载，加速跨页缓存解码，减少导航闪烁
-			if (!CURRENT_THEME.allowExtBg && CURRENT_THEME.customUrl && /^https?:\/\//i.test(CURRENT_THEME.customUrl) && !document.getElementById('kf-classic-bg-preload')) {
+			if (!CURRENT_THEME.allowExtBg && CURRENT_THEME.customUrl && /^(\/|https?:\/\/)/i.test(CURRENT_THEME.customUrl) && !document.getElementById('kf-classic-bg-preload')) {
 				var preload = document.createElement('link');
 				preload.id = 'kf-classic-bg-preload';
 				preload.rel = 'preload';
@@ -4919,8 +4919,8 @@ html body .k_tl_row.kfc-kfol-follow {
 					'<button type="button" class="kfc-mini-btn" id="kfc-reset-bg">恢复默认</button>' +
 				'</span>' +
 			'</div>' +
-			'<div class="kfc-preset-grid" id="kfc-preset-grid"></div>' +
 			'<div class="kfc-custom-panel" id="kfc-custom-panel">' +
+				'<div class="kfc-preset-grid" id="kfc-preset-grid"></div>' +
 				'<div class="kfc-custom-row">' +
 					'<label for="kfc-bg-url">图片链接</label>' +
 					'<input type="text" id="kfc-bg-url" placeholder="输入 https://... 图片地址">' +
@@ -5033,7 +5033,7 @@ html body .k_tl_row.kfc-kfol-follow {
 				updateAndSave({ customUrl: '', darkMode: false }, '已清除背景图，当前使用纯色背景。');
 				return;
 			}
-			if (!/^(https?:\/\/|data:image\/)/i.test(val)) {
+			if (!/^(\/|https?:\/\/|data:image\/)/i.test(val)) {
 				tipEl.textContent = '请输入以 http:// 或 https:// 开头的有效图片地址。';
 				return;
 			}
@@ -5242,7 +5242,7 @@ html body .k_tl_row.kfc-kfol-follow {
 				updateAndSaveModal({ customUrl: '', darkMode: false }, '已清除背景图，当前使用纯色背景。');
 				return;
 			}
-			if (!/^(https?:\/\/|data:image\/)/i.test(val)) {
+			if (!/^(\/|https?:\/\/|data:image\/)/i.test(val)) {
 				tipEl.textContent = '请输入以 http:// 或 https:// 开头的有效图片地址。';
 				return;
 			}

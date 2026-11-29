@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         KF 绯月论坛经典旧版界面（融合 KFOnline 助手）
 // @namespace    https://bbs.kfpromax.com/
-// @version      2.2.1
+// @version      2.2.2
 // @description  还原绯月论坛电脑版与手机版经典旧版界面，支持自定义背景（兼容护眼扩展）与小游戏自动折叠；融合 KFOnline 助手常用功能，可在油猴菜单一键开关避让原版插件。
 // @author       Saito-Sakuya
 // @license      MIT
@@ -197,13 +197,11 @@
 	 *      #CCCCCC / #3399FF / #0000CC / #FF60AF / #ff8f45 / #99CC00）重构。
 	 * ========================================================================= */
 	var CLASSIC_CSS = `
-/* ==================== 1. 全局基础（与原版 style211012_7.css 一致：仅在 body 设默认 #FFFBF4，不加 !important，完美兼容「保护眼睛」等扩展） ==================== */
+/* ==================== 1. 全局基础（仅在 body 设默认 #FFFBF4，用 html body 压过 kfbeautify.css 且不加 !important 兼容护眼扩展） ==================== */
 html { height: 100%; overflow-y: scroll; }
-body {
+html body {
 	height: 100%;
 	background-color: #FFFBF4;
-}
-html body {
 	font-size: 13px !important;
 	color: #151515 !important;
 	margin: 0 !important;
@@ -675,14 +673,14 @@ html body .indexlbtc {
 }
 
 /* 6.2 原版 KFB / 贡献 与 自助评分：合并为统一纯白底直角块 */
-.ind_ops {
+html .ind_ops {
 	padding: 0 !important;
 	margin-bottom: 10px !important;
 	background: #FFFFFF;
 	border: 1px solid #CCCCCC !important;
 	border-radius: 0 !important;
 }
-.ind_op {
+html .ind_op {
 	display: block !important;
 	box-sizing: border-box !important;
 	width: 100% !important;
@@ -740,7 +738,7 @@ html body .indexlbtc {
 }
 
 /* 6.3 原版每日进度（与下方小游戏合并为统一纯白底直角块，进度分与登录奖励下方底色为纯白） */
-.ind_prog {
+html .ind_prog {
 	padding: 8px 8px 6px !important;
 	border: 1px solid #CCCCCC !important;
 	border-radius: 0 !important;
@@ -1417,7 +1415,7 @@ ul.b_tit2 a:hover {
 .k_rdfloor:has(.k_flooruser[style*="#FFCC99" i]) { --kfc-floor-color: #FFCC99; }
 .k_rdfloor:has(.k_flooruser[style*="#FFF000" i]) { --kfc-floor-color: #FFF000; }
 .readlou { width: 100%; margin-top: 20px !important; }
-.k_rdfloor {
+html .k_rdfloor {
 	box-sizing: border-box !important;
 	width: 100% !important;
 	float: none !important;
@@ -1440,7 +1438,7 @@ ul.b_tit2 a:hover {
 	display: flex !important;
 	flex-direction: column !important;
 }
-.k_floormain {
+html .k_floormain {
 	flex: 1 1 auto !important;
 	min-width: 0 !important;
 	box-sizing: border-box !important;
@@ -2372,7 +2370,7 @@ html {
 	font-size: 16px !important;
 	-webkit-text-size-adjust: 100%;
 }
-body {
+html body {
 	min-height: 100%;
 	margin: 0 !important;
 	padding: 0 !important;

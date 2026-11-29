@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         KF 绯月论坛经典旧版界面（融合 KFOnline 助手）
 // @namespace    https://bbs.kfpromax.com/
-// @version      2.1.1
+// @version      2.1.2
 // @description  还原绯月论坛经典旧版界面与白底环绕自选等级色楼层，支持自定义背景与首页小游戏原版化自动折叠；融合 KFOnline 助手常用功能，可在油猴菜单一键开关以避让原版插件。
 // @author       Saito-Sakuya
 // @license      MIT
@@ -2332,7 +2332,9 @@ html .indexlbtc a.kfc-kfol-end:hover {
 	 * 一点五、自定义背景 CSS 生成器（document-start 即刻生效，零闪烁）
 	 * ========================================================================= */
 	function escapeCssUrl(url) {
-		return String(url || '').replace(/["\\\n\r]/g, function (ch) {
+		var s = String(url || '');
+		if (s.indexOf('data:image/') === 0 && s.indexOf('"') === -1 && s.indexOf('\\') === -1) return s;
+		return s.replace(/["\\\n\r]/g, function (ch) {
 			return '\\' + ch.charCodeAt(0).toString(16) + ' ';
 		});
 	}
@@ -2465,6 +2467,15 @@ html .indexlbtc a.kfc-kfol-end:hover {
 				root.appendChild(style);
 				baseStyleInjected = true;
 			}
+			// 远端自定义背景图在 document-start 立刻发出预加载，加速跨页缓存解码，减少导航闪烁
+			if (CURRENT_THEME.customUrl && /^https?:\/\//i.test(CURRENT_THEME.customUrl) && !document.getElementById('kf-classic-bg-preload')) {
+				var preload = document.createElement('link');
+				preload.id = 'kf-classic-bg-preload';
+				preload.rel = 'preload';
+				preload.as = 'image';
+				preload.href = CURRENT_THEME.customUrl;
+				root.appendChild(preload);
+			}
 		}
 		applyTheme(CURRENT_THEME);
 		return true;
@@ -2570,6 +2581,16 @@ html .indexlbtc a.kfc-kfol-end:hover {
 						? root
 						: root.querySelector('.k_rdhead_btns');
 					if (btnsHost) mountGotoFloorBox(btnsHost);
+				}
+				if (location.pathname === '/thread.php') {
+					if (root.tagName === 'TR' && root.closest && root.closest('.thread1')) {
+						enhanceThreadRow(root);
+					} else if (root.tagName === 'TD' && root.parentNode && root.parentNode.tagName === 'TR' && root.closest && root.closest('.thread1')) {
+						enhanceThreadRow(root.parentNode);
+					} else {
+						var trs = root.querySelectorAll('.thread1 tr');
+						for (var t = 0; t < trs.length; t++) enhanceThreadRow(trs[t]);
+					}
 				}
 			}
 		}
@@ -3119,6 +3140,58 @@ html .indexlbtc a.kfc-kfol-end:hover {
 		}
 	}
 
+	function enhanceThreadRow(tr) {
+		if (!KFOL_ENABLED || !tr || tr.dataset.kfcTrDone === '1') return;
+		// 需等待 4 列都已解析完毕（标题、回复、作者、时间）
+		if (tr.children.length < 4) return;
+		var titDiv = tr.querySelector('.threadtit1');
+		if (!titDiv) return;
+		var a = titDiv.querySelector('a[href^="read.php"]');
+		if (!a) return;
+		tr.dataset.kfcTrDone = '1';
+		var authorEl = tr.querySelector('td:nth-child(3) a');
+		var author = authorEl ? authorEl.textContent.trim().toLowerCase() : '';
+		var title = (a.textContent || '').toLowerCase();
+		if (author && kfolBlockedUsers.indexOf(author) !== -1) {
+			tr.classList.add('kfc-kfol-blocked');
+			return;
+		}
+		for (var k = 0; k < kfolBlockedKws.length; k++) {
+			if (title.indexOf(kfolBlockedKws[k]) !== -1) {
+				tr.classList.add('kfc-kfol-blocked');
+				return;
+			}
+		}
+		if (KFOL_CFG.highlightNewPost) {
+			var timeTd = tr.querySelector('td:nth-child(4)');
+			if (timeTd && /(分钟|小时|秒|今天|今日)/.test(timeTd.textContent)) {
+				timeTd.classList.add('kfc-kfol-today');
+			}
+		}
+		if (KFOL_CFG.fastGotoThreadPage && !titDiv.querySelector('.kfc-kfol-tpages')) {
+			var perPage = KFOL_CFG.perPageFloorNum || 20;
+			var repA = tr.querySelector('td:nth-child(2) a');
+			var repNum = repA ? parseInt(repA.textContent.replace(/[^\d]/g, ''), 10) : 0;
+			var totalPages = Math.floor(repNum / perPage) + 1;
+			if (totalPages > 1) {
+				var baseHref = a.getAttribute('href');
+				var span = document.createElement('span');
+				span.className = 'kfc-kfol-tpages';
+				var html = '[';
+				var maxShow = Math.min(totalPages, 5);
+				for (var p = 2; p <= maxShow; p++) {
+					html += '<a href="' + baseHref + '&page=' + p + '">' + p + '</a>';
+				}
+				if (totalPages > 5) {
+					html += '..<a href="' + baseHref + '&page=' + totalPages + '">' + totalPages + '</a>';
+				}
+				html += ']';
+				span.innerHTML = html;
+				titDiv.appendChild(span);
+			}
+		}
+	}
+
 	function mountGotoFloorBox(btnsHost) {
 		if (!KFOL_ENABLED || !KFOL_CFG.fastGotoFloor || !btnsHost || document.getElementById('kfc-kfol-goto')) return;
 		var urlParams = new URLSearchParams(location.search);
@@ -3242,57 +3315,9 @@ html .indexlbtc a.kfc-kfol-end:hover {
 			document.querySelectorAll('.indexlbtc').forEach(enhanceIndexRow);
 		}
 
-		// 7. 版块列表页功能（thread.php：今日新帖高亮 + 快捷页码 + 屏蔽）
+		// 7. 版块列表页功能（thread.php：今日新帖高亮 + 快捷页码 + 屏蔽，兜底补齐）
 		if (path === '/thread.php') {
-			var perPage = KFOL_CFG.perPageFloorNum || 20;
-			document.querySelectorAll('.thread1 tr').forEach(function (tr) {
-				var titDiv = tr.querySelector('.threadtit1');
-				if (!titDiv) return;
-				var a = titDiv.querySelector('a[href^="read.php"]');
-				if (!a) return;
-				var authorEl = tr.querySelector('td:nth-child(3) a');
-				var author = authorEl ? authorEl.textContent.trim().toLowerCase() : '';
-				var title = (a.textContent || '').toLowerCase();
-				if (author && blockedUsers.indexOf(author) !== -1) {
-					tr.classList.add('kfc-kfol-blocked');
-					return;
-				}
-				for (var k = 0; k < blockedKws.length; k++) {
-					if (title.indexOf(blockedKws[k]) !== -1) {
-						tr.classList.add('kfc-kfol-blocked');
-						return;
-					}
-				}
-				// 高亮今日新帖时间
-				if (KFOL_CFG.highlightNewPost) {
-					var timeTd = tr.querySelector('td:nth-child(4)');
-					if (timeTd && /(分钟|小时|秒|今天|今日)/.test(timeTd.textContent)) {
-						timeTd.classList.add('kfc-kfol-today');
-					}
-				}
-				// 长帖快捷页码
-				if (KFOL_CFG.fastGotoThreadPage && !titDiv.querySelector('.kfc-kfol-tpages')) {
-					var repA = tr.querySelector('td:nth-child(2) a');
-					var repNum = repA ? parseInt(repA.textContent.replace(/[^\d]/g, ''), 10) : 0;
-					var totalPages = Math.floor(repNum / perPage) + 1;
-					if (totalPages > 1) {
-						var baseHref = a.getAttribute('href');
-						var span = document.createElement('span');
-						span.className = 'kfc-kfol-tpages';
-						var html = '[';
-						var maxShow = Math.min(totalPages, 5);
-						for (var p = 2; p <= maxShow; p++) {
-							html += '<a href="' + baseHref + '&page=' + p + '">' + p + '</a>';
-						}
-						if (totalPages > 5) {
-							html += '..<a href="' + baseHref + '&page=' + totalPages + '">' + totalPages + '</a>';
-						}
-						html += ']';
-						span.innerHTML = html;
-						titDiv.appendChild(span);
-					}
-				}
-			});
+			document.querySelectorAll('.thread1 tr').forEach(enhanceThreadRow);
 		}
 
 		// 8. 帖子阅读页功能（read.php 2026-11 新版 DOM 完整适配）
@@ -3567,10 +3592,11 @@ html .indexlbtc a.kfc-kfol-end:hover {
 				if (
 					node.id === 'kf-classic-restore-css' ||
 					node.id === 'kf-classic-theme-css' ||
+					node.id === 'kf-classic-bg-preload' ||
 					node.id === 'kfc-theme-box' ||
 					node.id === 'kfc-kfol-fastnav' ||
 					node.id === 'kfc-kfol-goto' ||
-					(node.classList && node.classList.contains('kfc-kfol-end'))
+					(node.classList && (node.classList.contains('kfc-kfol-end') || node.classList.contains('kfc-kfol-tpages')))
 				) continue;
 				cleanBeautifyEffects(node);
 			}

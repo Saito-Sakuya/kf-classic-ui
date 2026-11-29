@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         KF 绯月论坛经典旧版界面（融合 KFOnline 助手）
 // @namespace    https://bbs.kfpromax.com/
-// @version      2.2.7
+// @version      2.2.8
 // @description  还原绯月论坛电脑版与手机版经典旧版界面，支持自定义背景（兼容护眼扩展）与小游戏自动折叠；融合 KFOnline 助手常用功能，可在油猴菜单一键开关避让原版插件。
 // @author       Saito-Sakuya
 // @license      MIT
@@ -50,14 +50,63 @@
 
 	/* 自定义背景配置（GM 存储优先，localStorage 兜底，保证同域刷新秒生效） */
 	var THEME_STORAGE_KEY = 'kf_classic_bg_v1';
+	var CUSTOM_BGS_STORAGE_KEY = 'kf_classic_custom_bgs_v1';
+	var PRESET_BACKGROUNDS = [
+		{
+			id: 'classic-cream',
+			type: 'color',
+			color: '#FFFBF4',
+			darkMode: false
+		},
+		{
+			id: 'dark',
+			type: 'dark',
+			color: '#16181D',
+			darkMode: true
+		},
+		{
+			id: 'cangxue',
+			type: 'image',
+			url: 'https://cdn.jsdelivr.net/gh/Saito-Sakuya/kf-classic-ui@main/assets/bg-cangxue.jpg',
+			thumb: 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAcFBgYGBQcGBgYICAcJCxIMCwoKCxcQEQ0SGxccHBoXGhkdISokHR8oIBkaJTIlKCwtLzAvHSM0ODQuNyouLy7/2wBDAQgICAsKCxYMDBYuHhoeLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi7/wAARCABaAKADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDzQk5pQT/kUHrSiuk4hwJ/yKeCfb8qaKcKBDwT7flTwT7flTBTwKBDgT7flVmwt57+9hsbSPzbiVtqIo6/4CqUrlRgdTXqvwQ0mB7uS/mQNLJuVCf4Y1xuP4sQPoDR0uOMbuxr6H8M7GG3hl1V5bmeTny4vkUD1z1x796s33w30m5SRLZprSbJ2MRuUfUdx7g16gjwOPMDD5ziqlvcxSX15Dx+5ZCp9QQM/rWfOdPsVY+ZNd0i+0LU5dOv4wsqYII5V1PRge4NURn2/KvbfjVpMdxo1rq0KDzbOXy3IHPlv6/Rsfma8VRapO6OWpHllYFz7flUyZ9vypuParmnxCW6hjZGYM4BVep5oMxsefb8qtRKSe35Vev7ONG32kQ+zrx5iybtx9fb8qLaDJHFQ2OxLZwEnOB+VdLptozlflH/AHyKi0qwaVlVVya9A0jSEgRXlUbuy1yVatjopU76sh0rTW2KWAC/7orpbZBHsVVUDI/hFIigAYFTxrhh9a5NW7s6kfGR60ooPWlFe4cI4U8CmrUqCkAAU9RT9vFI3Ck0CKzAvLgd+BXt3wjlCS3sSjCQQLCD6sSS38q8XtP9cJCMhfmI+nP+Fe2eBETT9EsGJPm3jPOSRgkHpmqteLHB2kjpdB1G7ur6XSn06+t57dPN8yZAI3BHGGBIJ56VJqM2qWut2lhb6MZLYws02otOFQHrgjGc5FTaP4gtHhNu0ojux8iiXOwn0OOlSapq8O62sXVZLudhzHnYBnjnvXFyz5+Xqem5R5Oa+g7xBaSatpt3puRsurXB5wUccq3vg44rwnWdJfTxDISB5mQ0ZPKMOo+noa9ziud189wDuhWTy2/3cY/oa838faVK+qziPLXMC5MXXzYeqyJ64HDD2z646tErHl1oyk1JM4NRV2yMiMxjOCylc+x61WQZNa2mWzTTRovViAM1DZmjaupI7xFQK7kABSxOE4GevUnH0qa0sSpGRXTaN4cWaGGaQoi9yhLbvz/pV3VLOGG4iiiTAC1zTqK9kdMab3Za8KWyKsjFRuGMH0rqEWsXw7HtWX8K3SyoOevpXDLWVzpitB4woyaELPIuOFBpqI0h3PwPSrCAAgD1ppF7HxeetOFNPWnCvbPPHrU6VAtTJSAnUUrADGaRaZLlm2j05oEafhrSn1fUPsiDajbfMb+4mcsfyFdXqXju3hvZLbTrRWht2VEdnwMJwAB6dabp1sNEtk00ttvr0+bfsvJt7dV3FPqV6/WvMIplu7q4uVPyPIWUD3Oa6KUU9y0j0jUdcb7R/aWnwTyxzyD7IyDBU7fnVs9COh9eoqbTvFM631xd6jbyvqdlG/lQn5go7MW7gdyfT8a57wxqNvFqVpLeqn2SFkSdBlVCZ/1oUcFux+oNUtR1GS4i8goon3O0s6ucuGYtsI6cZwT9aXsnzHrRxOH+r8kt7Pp16f8ADno3hbx9p1o5ttUhkW3mPzyK2/aT1JHXGcV33jDQW1rTEktGP9q2A3wOhwZU6jB/l7/Wvl6YyRXJj3KVZMn5s4xX1B4I1VdZ8MacbacLfWkCKrN/EAo4YehFTiaaXvRPKp7crPIWJupsTwBbnOGZUxuPuvY/T8q7jw14dMey5vIwMEFUGf1rs5dD0y9vm1FbdINRcfvEP3Wb1HvSLG8UjIwwy8EV5GIqyWi2KhSs7svQ7RCqhQoA4ArJ1RM3YPfaK1oUDDis67KS3O5OQBjNc6b3N7FnSj5asFXLN0rXii53Pyap6WoAY45rTApblgKcv3h9aSgfeH1poD4vPWnCmd6eK9s4R61OlQrUyUhEpIVc9SegrX0YR6Zbya5dIsjo2yzibkSTdSxH91OD7nArHhUyOMcknataPiFw+opYQHMFkgt4wO7D77fixNCA6fw4/maJrWr3YMsrRSlmfqxZcN+ZFeQK5s3AV+COD2Ne2a9CmieAr2EYBCiFj6tgZ/8AHia8YuIvO2yRBeDyW4D+tdVPY0irEo1HLY8ssxGPkOMipV1RNuEQA+pNR2cMkNxFIIMIuThSOSQR3+tSaZoV7q/7qygSWdQoKlwp5YJ39CwrS7WoNJi2KtfX0Rk5jkkWMn1BIyBX0NZxfYdTtr/T28qCQBHUfdX+6fp2rza18B+INIksZ9QshawxzouG+ct1JPy5AHHUkc9K9P0gH+zCJFyYuSD3HX+WaxqzUl7rJcWpK6Ox8wXCiQrtPSRe6H1+n8qS4nWFQ1382z7p/i+me9VGuYrW4jieQCRuB7j1NWrqzF2iSMuWjPC5+8PSvHn7y5lo+p0oI0e4mV4ZQIOo7H8aS6t0SYBRtGKt2xRo1wML27YqvfsRKM8nHX1rmumtCkW9NAw+OlXyeKztMbh6vE0k9Chc0qn5h9abTlGCM+tTcm58W70z99fzp6un99fzr1qSbxHu5m0QcDpbv6VH53iHvdaN/wCA717POc/szy5XT++v51MrJj76/nXpKXHiBpHT7Vo/y458h+c5/wAKmV9f/wCfvR/+/D/4Uc4ez8zzeJkRQyuoK8jmtHRUiuNetGlkXa86lxn1Iz/Ou5Ya86Mv2rSOR2genRxa6J2cXOlZZeohalzh7Ig8QGPW/C8Uckm1Ly/nVmXHHzsR/SvINU0yWwv2htZJZ4kwFn2YUtjkDtx06171aW+uGyuGEVrdGFGlWOKNsn5TkY9TxXh9kt2sQjd3jjb5jFkjPcEjvXVQlzXsNpx3Kca6g2Yz12luwOACT/Kuh8H31no8st1K8lwzhYxDGNjgMwLtzwflUj6kVNpNtulmO0fNEY8n1chR/M1XgsQ18G24AUEr6mtZPoTc90vPGmka7p8LWTSo91KIWimXa8XGckA9DjAPI59qv2kKi3cKQSbYbh6HLD+WK8bt7eQSAIW3AA/L1PNfQ1pazusM4ijRVjXCupBPfke1efUUaS0NlJ1Hr0M+W0hW4gupdpnEKA5PcDFakZQRHDDnGOas+Ve5yq2mD/fUk07yr4ZwLTnk5U158n7zZoolRGQOxDLgnPWs7VJlFwBuH3fWt0R33pZ/98msjVl1FbqNVNoAynHyntWSgx8o/SZVIk+YfnWl5if3l/OqWlR6jsk3G0PP901am+3RKWP2P2G00cjHy+Y/zo1Us0iAe5rF1LxDBCwSGVM55YsKq6nPr0mRE1gq+hU1zssPid5V2y6X1HVW/wAK0hRvqyJRt1Odmb5vwH8qgLVoSKuF+UfdHb2qNUTP3F/KvQMihGf3szf7g/Q1YQ1cijj3zfu1/g7exqdI48/6tfypMZVhBY8V0eiaPNfODt2xD7zmpNMhhJXMUZ/4CK9DgjjjhRUjVVwOFGBXPVm0tDWEUcb47u4fDXgfUHtP3c0qfZ42HUs/GfwGT+FfPWmQsYFhWVhGnARgHUfQHp+GK9r+On/IB0xexu+R/wAANeS6Mq+a/wAo6+lduCjy0r9zlxEnzFi2tXUlflwcfcXH+NW7XTLqS5lnEHHqqkr+nStewRN7/KvUdq6/TYo4tHilijRJHuHVnUYLDjgnuK0qzsTSXM3c4w6ZJGzR3ImRiA2w/LxjjivbvC98dQ0O1ndsyhdkh/2hx/8AX/GvNLhVN1KSoJ3sOR713PgAAaZcAAAed0/CuWuuaJpSfv2OpozTqK5EmdQlYetOq3kAbP3G6Vu4rK1ZENzbkopOG6imxrc5vW/GcHhl4FfSru5glQs88XIQ5xg8Y9+tUYviV4Yv8YvTbue1wpT9eR+tdKyJgjYuD1GK8X+K1rbW/im1WC3iiV7UMwRAoY7m5OOpqWn3NFyvSx61b3UGpJ5lpcQyxn+KJw4/Q1Zi0rzGVvtiAg9Nn/16+d4gLfEtuBFJn76fKfzFeh6VqOofZbc/brnO0c+a3+NZynUj9oHTif/Z'
+		}
+	];
 	var DEFAULT_THEME = {
 		customUrl: '',             // 自定义背景图 URL 或 DataURL
 		customColor: '#FFFBF4',    // 自定义纯色背景（默认原版 #FFFBF4）
+		darkMode: false,           // 暗黑模式预设
 		bgMode: 'cover',           // cover | contain | repeat | top
 		bgDim: 10,                 // 背景图柔化遮罩透明度 (0-80)
-		panelOpacity: 96,          // 有背景图时 #alldiv 主体区域不透明度 (80-100，默认 96% 近乎不透明)
+		panelOpacity: 96,          // 有背景图时 #alldiv 主体区域不透明度 (40-100)
+		postOpacity: 96,           // 有背景图时帖子内楼层与回帖区不透明度 (40-100)
 		allowExtBg: false          // 允许其它浏览器插件覆盖背景（如「保护眼睛」、Dark Reader 等）
 	};
+
+	function loadCustomBgs() {
+		var list = null;
+		try {
+			var raw = hasGM ? GM_getValue(CUSTOM_BGS_STORAGE_KEY, null) : null;
+			if (!raw && typeof localStorage !== 'undefined') {
+				raw = localStorage.getItem(CUSTOM_BGS_STORAGE_KEY);
+			}
+			if (typeof raw === 'string' && raw) list = JSON.parse(raw);
+			else if (Array.isArray(raw)) list = raw;
+		} catch (e) {}
+		if (!Array.isArray(list)) return [];
+		return list.filter(function (x) { return x && typeof x.url === 'string' && x.url; });
+	}
+
+	function saveCustomBgs(list) {
+		var str = JSON.stringify(list || []);
+		try {
+			if (hasGM) GM_setValue(CUSTOM_BGS_STORAGE_KEY, str);
+		} catch (e) {}
+		try {
+			if (typeof localStorage !== 'undefined') localStorage.setItem(CUSTOM_BGS_STORAGE_KEY, str);
+		} catch (e) {}
+	}
+
+	var USER_CUSTOM_BGS = loadCustomBgs();
 
 	function loadTheme() {
 		var saved = null;
@@ -1447,7 +1496,7 @@ html .k_floormain {
 	padding: 10px 14px !important;
 	background: #FFFFFF;
 	border-radius: 5px !important;
-	box-shadow: 1px 1px 2px 2px var(--kfc-floor-color, #CCCCCC) !important;
+	box-shadow: inset 1px 1px 2px 1px var(--kfc-floor-color, #CCCCCC) !important;
 	display: flex !important;
 	flex-direction: column !important;
 }
@@ -2004,7 +2053,7 @@ a.k_msg_tab:hover { color: #ff8f45; background: #EEEEFF; text-decoration: none; 
 }
 .kfc-theme-title .k_f18 {
 	font-size: 16px !important;
-	color: #CCCCCC !important;
+	color: #666666 !important;
 	font-weight: bolder !important;
 }
 .kfc-theme-actions {
@@ -2031,9 +2080,104 @@ a.k_msg_tab:hover { color: #ff8f45; background: #EEEEFF; text-decoration: none; 
 }
 .kfc-custom-row:last-child { margin-bottom: 0; }
 .kfc-custom-row label {
-	flex: 0 0 54px;
+	flex: 0 0 58px;
 	font-size: 11px;
 	color: #555555;
+	white-space: nowrap;
+}
+.kfc-preset-grid {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 6px;
+	margin-top: 6px;
+}
+.kfc-preset-wrap {
+	position: relative;
+}
+.kfc-preset-btn {
+	display: block;
+	width: 100%;
+	aspect-ratio: 16 / 9;
+	padding: 0;
+	margin: 0;
+	border: 1px solid #CCCCFF;
+	background: #FFFFFF;
+	overflow: hidden;
+	cursor: pointer;
+	box-sizing: border-box;
+}
+.kfc-preset-btn:hover {
+	border-color: #9191FF;
+}
+.kfc-preset-btn.kfc-active {
+	border: 2px solid #3399FF;
+	box-shadow: 0 0 0 1px rgba(51, 153, 255, 0.35);
+}
+.kfc-preset-btn img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	pointer-events: none;
+}
+.kfc-preset-swatch {
+	display: block;
+	width: 100%;
+	height: 100%;
+	box-sizing: border-box;
+	pointer-events: none;
+}
+.kfc-preset-swatch-cream {
+	background: linear-gradient(135deg, #FFFBF4 0%, #FFFBF4 62%, #F5ECDC 62%, #F5ECDC 100%);
+}
+.kfc-preset-swatch-dark {
+	background: linear-gradient(135deg, #16181D 0%, #16181D 62%, #2B303B 62%, #2B303B 100%);
+}
+.kfc-preset-del {
+	position: absolute;
+	top: -4px;
+	right: -4px;
+	width: 16px;
+	height: 16px;
+	padding: 0;
+	margin: 0;
+	border: 1px solid #FFAAAA;
+	border-radius: 50%;
+	background: #FFF5F5;
+	color: #CC3333;
+	font-size: 11px;
+	font-weight: bold;
+	line-height: 14px;
+	text-align: center;
+	cursor: pointer;
+	z-index: 2;
+}
+.kfc-preset-del:hover {
+	background: #FF5555;
+	border-color: #DD3333;
+	color: #FFFFFF;
+}
+.kfc-preset-add {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 100%;
+	aspect-ratio: 16 / 9;
+	padding: 0;
+	margin: 0;
+	border: 1px dashed #B0B0EE;
+	background: #FAFAFF;
+	color: #6688CC;
+	font-size: 18px;
+	font-weight: bold;
+	line-height: 1;
+	cursor: pointer;
+	box-sizing: border-box;
+}
+.kfc-preset-add:hover {
+	border-color: #3399FF;
+	background: #F0F5FF;
+	color: #3399FF;
 }
 .kfc-custom-row input[type="text"],
 .kfc-custom-row select {
@@ -2286,7 +2430,7 @@ html body .k_rdfloor.kfc-kfol-follow {
 	background: #FFFAF3 !important;
 }
 html body .k_rdfloor.kfc-kfol-follow .k_floormain {
-	box-shadow: 1px 1px 2px 2px #ff8f45 !important;
+	box-shadow: inset 1px 1px 2px 1px #ff8f45 !important;
 }
 html body .k_rdfloor.kfc-kfol-follow .k_floorhead {
 	background: #FFF3E0 !important;
@@ -3999,6 +4143,16 @@ html body .k_tl_row.kfc-kfol-follow {
 .kfc-custom-row input[type="range"] { flex: 1 1 auto; min-width: 0; margin: 0; }
 .kfc-custom-val { flex: 0 0 36px; text-align: right; font-size: 12px; color: #666666; }
 .kfc-custom-tip { font-size: 12px; color: #777777; line-height: 1.5; margin-top: 6px; }
+.kfc-preset-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px; }
+.kfc-preset-wrap { position: relative; }
+.kfc-preset-btn { display: block; width: 100%; aspect-ratio: 16 / 9; padding: 0; margin: 0; border: 1px solid #CCCCFF; background-color: #FFFFFF; overflow: hidden; cursor: pointer; box-sizing: border-box; }
+.kfc-preset-btn.kfc-active { border: 2px solid #3399FF; box-shadow: 0 0 0 1px rgba(51, 153, 255, 0.35); }
+.kfc-preset-btn img { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.kfc-preset-swatch { display: block; width: 100%; height: 100%; box-sizing: border-box; pointer-events: none; }
+.kfc-preset-swatch-cream { background: linear-gradient(135deg, #FFFBF4 0%, #FFFBF4 62%, #F5ECDC 62%, #F5ECDC 100%); }
+.kfc-preset-swatch-dark { background: linear-gradient(135deg, #16181D 0%, #16181D 62%, #2B303B 62%, #2B303B 100%); }
+.kfc-preset-del { position: absolute; top: -5px; right: -5px; width: 18px; height: 18px; padding: 0; margin: 0; border: 1px solid #FFAAAA; border-radius: 50%; background-color: #FFF5F5; color: #CC3333; font-size: 12px; font-weight: bold; line-height: 16px; text-align: center; cursor: pointer; z-index: 2; }
+.kfc-preset-add { display: flex; align-items: center; justify-content: center; width: 100%; aspect-ratio: 16 / 9; padding: 0; margin: 0; border: 1px dashed #B0B0EE; background-color: #FAFAFF; color: #6688CC; font-size: 20px; font-weight: bold; line-height: 1; cursor: pointer; box-sizing: border-box; }
 `;
 
 	/* =========================================================================
@@ -4015,9 +4169,10 @@ html body .k_tl_row.kfc-kfol-follow {
 	function buildThemeCss(theme) {
 		var allowExt = !!theme.allowExtBg;
 		var hasCustomImg = !allowExt && !!theme.customUrl;
-		var customColor = allowExt ? '#FFFBF4' : (theme.customColor || '#FFFBF4');
+		var isDark = !allowExt && !hasCustomImg && !!theme.darkMode;
+		var customColor = allowExt ? '#FFFBF4' : (isDark ? '#16181D' : (theme.customColor || '#FFFBF4'));
 		var hasCustomFont = KFOL_ENABLED && KFOL_CFG.threadFontSize && KFOL_CFG.threadFontSize >= 10;
-		if (!hasCustomImg && customColor.toUpperCase() === '#FFFBF4' && !hasCustomFont) {
+		if (!hasCustomImg && !isDark && customColor.toUpperCase() === '#FFFBF4' && !hasCustomFont) {
 			return '';
 		}
 
@@ -4054,6 +4209,134 @@ html body .k_tl_row.kfc-kfol-follow {
 					'background-image: none !important;' +
 				'}'
 			);
+		} else if (isDark) {
+			if (isMobilePage) {
+				css.push(
+					':root, html:root, html:root body, html #alldiv {' +
+						'background: #16181D !important;' +
+						'background-color: #16181D !important;' +
+						'background-image: none !important;' +
+						'color: #DCE0E7 !important;' +
+					'}' +
+					'#topmenu, #top_thread, .kfc-m-drawer, .k_midx, .index1 .indexlbtit, .index1 li.indexlbtit2,' +
+					'.k_tl_head, .k_tl_list, .k_tl_sub, .k_read_head, html body .k_read_floor, .k_fp, .k_post,' +
+					'.k_sres, .k_prof, .k_prof_cell, .k_msg_hd, .k_msg_list, .k_msg_read, .k_msg_card, .k_pf,' +
+					'.kfc-m-emoji-box, .kfc-kfol-dlg, .kfc-kfol-dlg-b, .kfc-kfol-dlg-f, .kfc-kfol-toast {' +
+						'background-color: #20232A !important;' +
+						'border-color: #343A46 !important;' +
+						'color: #DCE0E7 !important;' +
+					'}' +
+					'#topmenu .topmenuo3 a, .kfc-m-drawer a, .kfc-m-drawer button, .k_midx_t, .k_tl_tit a,' +
+					'.k_read_content a, .k_prof_act, .k_msg_tab, .k_pf_tab, a.abtn, .pages a {' +
+						'color: #7BB8FF !important;' +
+					'}' +
+					'.k_read_bar, .k_tl_subhd, .kfc-m-drawer-hd, .kfc-kfol-dlg-h, .k_mft {' +
+						'background-color: #262A33 !important;' +
+						'border-color: #343A46 !important;' +
+						'color: #C8CED8 !important;' +
+					'}' +
+					'input[type="text"], input[type="password"], input[type="number"], textarea, select,' +
+					'.kfc-m-emoji-btn, .kfc-mini-btn, .k_read_opbtn, .k_tl_act {' +
+						'background-color: #282C36 !important;' +
+						'border-color: #3E4554 !important;' +
+						'color: #E2E6ED !important;' +
+					'}' +
+					'blockquote, .blockquote { background-color: #262A33 !important; border-color: #3E4554 !important; color: #C2C8D4 !important; }' +
+					'.k_midx_m, .k_tl_meta, .k_read_time, .k_prof_sub, .k_prof_k, .kfc-custom-tip { color: #959FAE !important; }' +
+					'html body .k_read_floor.kfc-kfol-follow, html body .k_midx.kfc-kfol-follow, html body .k_tl_row.kfc-kfol-follow {' +
+						'background-color: #2B241B !important;' +
+					'}'
+				);
+			} else {
+				css.push(
+					':root, html:root, html:root body, html #alldiv {' +
+						'background: #16181D !important;' +
+						'background-color: #16181D !important;' +
+						'background-image: none !important;' +
+						'color: #DCE0E7 !important;' +
+					'}' +
+					'.topmenuo, .topmenuo1, .topmenuo2, .topmenuo6, .topmenuo7, .topmenuo7 a,' +
+					'.k_ale, html .ind_ops, html .ind_op, html .ind_prog, html #k_g26, .k_g26_head,' +
+					'.k_thhead, .thread1, .thread1 th, .thread1 td, .k_rdhead, html body .k_rdfloor, html body .k_floormain,' +
+					'.k_floormenu, .k_prf, .k_prf_avatar, .k_prf_sign, .k_prf_btn, .k_msg, .k_msgbox, .k_msgbox_txt,' +
+					'.k_pf, .k_fav, .k_pm, .k_lv2_card, .k_lv2_opt, .k_lv2_drop, .kfc-custom-panel,' +
+					'.kfc-kfol-dlg, .kfc-kfol-dlg-b, .kfc-kfol-dlg-f, .kfc-kfol-toast, .kfc-kfol-mqbar {' +
+						'background-color: #20232A !important;' +
+						'border-color: #343A46 !important;' +
+						'color: #DCE0E7 !important;' +
+					'}' +
+					'.topmenuo1 > li > a, .topmenuo2 > li > a, .topmenuo7 a, .rightboxa a, .thread1 td a,' +
+					'.k_rdhead a, .k_content a, .k_prf_btn, .k_msg_tab, .k_pf_tab, .pages a {' +
+						'color: #7BB8FF !important;' +
+					'}' +
+					'.topmenuo1 li a:hover, .topmenuo2 li a:hover, .topmenuo7 a:hover, .ind_op:hover, .k_prf_btn:hover, .pages a:hover {' +
+						'background-color: #2A2F3A !important;' +
+						'color: #FFB366 !important;' +
+					'}' +
+					'.kf_idx .indexlbtc a:not(.kfc-kfol-end), .indexlbtc a:not(.kfc-kfol-end) {' +
+						'background-color: #1D2027 !important;' +
+						'box-shadow: inset 1px 1px 2px 1px #3B2E3A !important;' +
+						'color: #FF82BF !important;' +
+					'}' +
+					'.kf_idx .indexlbtc a:not(.kfc-kfol-end):hover, .indexlbtc a:not(.kfc-kfol-end):hover {' +
+						'background-color: #262A34 !important;' +
+						'color: #FFB366 !important;' +
+					'}' +
+					'html .kf_idx .indexlbtc a.kfc-kfol-end, html .indexlbtc a.kfc-kfol-end {' +
+						'background-color: #262A33 !important;' +
+						'border-color: #3E4554 !important;' +
+						'color: #9AA4B4 !important;' +
+					'}' +
+					'html body .kf_idx .indexlbtc.kfc-kfol-follow a:not(.kfc-kfol-end),' +
+					'html body .indexlbtc.kfc-kfol-follow a:not(.kfc-kfol-end) {' +
+						'background-color: #2C241B !important;' +
+						'box-shadow: inset 3px 0 0 0 #ff8f45, inset 1px 1px 2px 1px #5A422B !important;' +
+						'color: #FFB366 !important;' +
+					'}' +
+					'html body .thread1 tr.kfc-kfol-follow td { background-color: #2C241B !important; }' +
+					'html body .k_rdfloor.kfc-kfol-follow { background-color: #26211B !important; }' +
+					'html body .k_rdfloor.kfc-kfol-follow .k_floorhead { background-color: #32281E !important; border-bottom-color: #5E452C !important; }' +
+					'.ind_op_tx b, .k_rdhead_tit, .k_prf_name, .k_prf_item b, html body .k_rdfloor .k_content,' +
+					'html body .k_rdfloor .k_floorhead, html body .k_rdfloor .k_floorhead > span:first-child,' +
+					'html body .k_rdfloor .k_floorhead .kfc-kfol-floorlink, html body .k_rdhead_meta b, html body .k_rdhead_meta strong,' +
+					'html body .k_rdhead_meta span, html body .k_g26_tit, html body .kfc-kfol-goto, .kfc-theme-title .k_f18 {' +
+						'color: #E2E6ED !important;' +
+					'}' +
+					'.ind_op_tx i, .ind_prog_head, .k_fch, html body .k_rdhead_meta, .k_prf_meta, .k_prf_item span,' +
+					'html body .k_rdfloor .k_floorhead span[style*="999"], html body .k_rdfloor .k_floorfoot,' +
+					'.kfc-custom-row label, .kfc-custom-val, .kfc-custom-tip, .kfc-kfol-opt, .kfc-kfol-inp-row label {' +
+						'color: #9AA3B2 !important;' +
+					'}' +
+					'html body .k_rdfloor .k_floorhead, .k_msg_tbl th, .k_msgbox_tit, .kfc-kfol-dlg-h,' +
+					'html body .k_rdfloor .k_floorhead .readcza, html body .k_rdfloor .readcza,' +
+					'html body .k_rdfloor .kfc-kfol-mq-chk, html body .pages a, html body .k_rdfavor,' +
+					'html body .k_rdhead_btns a, html body .k_rdreply, html body #read_tui, html body .k_g26_round,' +
+					'html body .kfc-g26-link, html body .kfc-g26-btn, .kfc-mini-btn, .kfc-kfol-goto button {' +
+						'background-color: #282D37 !important;' +
+						'border-color: #3E4554 !important;' +
+						'color: #DCE0E7 !important;' +
+					'}' +
+					'html body .k_rdfloor .k_floorhead .readcza:hover, html body .k_rdfloor .readcza:hover,' +
+					'html body .pages a:hover, html body .k_rdfavor:hover, html body .k_rdreply:hover,' +
+					'html body .kfc-g26-link:hover, html body .kfc-g26-btn:hover, .kfc-mini-btn:hover {' +
+						'background-color: #343B49 !important;' +
+						'color: #FFFFFF !important;' +
+					'}' +
+					'html body .ind_prog_link { background-color: #1F2D22 !important; border-color: #467A46 !important; color: #A6E3A1 !important; }' +
+					'html body .ind_prog_link b { color: #8CE884 !important; }' +
+					'html body .ind_reward_item { background-color: #2A452B !important; color: #D8F5D6 !important; }' +
+					'html body #read_tui { color: #FF8888 !important; }' +
+					'html body .k_rdfloor .k_content font[color="black"], html body .k_rdfloor .k_content [style*="color:#000"], html body .k_rdfloor .k_content [style*="color: #000"] { color: #DCE0E7 !important; }' +
+					'.k_inpu, .k_butt, input[type="text"], input[type="password"], input[type="number"], textarea, select {' +
+						'background-color: #282C36 !important;' +
+						'border-color: #3E4554 !important;' +
+						'color: #E2E6ED !important;' +
+					'}' +
+					'blockquote, .blockquote { background-color: #262A33 !important; border-color: #3E4554 !important; color: #C2C8D4 !important; }' +
+					'.kfc-preset-add { background-color: #262A33 !important; border-color: #4A5468 !important; color: #8AB4F8 !important; }' +
+					'.kfc-kfol-dlg-b fieldset { border-color: #3A4150 !important; }'
+				);
+			}
 		} else if (customColor.toUpperCase() !== '#FFFBF4') {
 			css.push(
 				':root, html:root, html:root body {' +
@@ -4076,9 +4359,17 @@ html body .k_tl_row.kfc-kfol-follow {
 		}
 
 		if (hasCustomImg) {
-			// 自定义背景图时，主体区域 #alldiv 近乎不透明（默认 96%），避免背景从栏间/行间透出影响阅读
-			var pAlpha = Math.max(80, Math.min(100, Number(theme.panelOpacity != null ? theme.panelOpacity : 96))) / 100;
+			// 自定义背景图时，主体区域 #alldiv 与帖内区域（楼层/回帖区）支持 40%–100% 独立不透明度调节
+			var pAlpha = Math.max(40, Math.min(100, Number(theme.panelOpacity != null ? theme.panelOpacity : 96))) / 100;
+			var postAlpha = Math.max(40, Math.min(100, Number(theme.postOpacity != null ? theme.postOpacity : 96))) / 100;
 			var mainBg = 'rgba(255, 251, 244, ' + pAlpha.toFixed(2) + ')';
+			var readAllDivAlpha = postAlpha < 0.95 ? Math.min(pAlpha, Math.max(0.12, postAlpha * 0.45)) : pAlpha;
+			var readMainBg = 'rgba(255, 251, 244, ' + readAllDivAlpha.toFixed(2) + ')';
+			var postWhiteBg = 'rgba(255, 255, 255, ' + postAlpha.toFixed(2) + ')';
+			var postCreamBg = 'rgba(255, 251, 244, ' + postAlpha.toFixed(2) + ')';
+			var postFollowBg = 'rgba(255, 250, 243, ' + postAlpha.toFixed(2) + ')';
+			var postInputBg = 'rgba(255, 255, 255, ' + Math.min(1, postAlpha + 0.12).toFixed(2) + ')';
+			var cardWhiteBg = 'rgba(255, 255, 255, ' + pAlpha.toFixed(2) + ')';
 			if (isMobilePage) {
 				css.push(
 					'html #alldiv {' +
@@ -4088,7 +4379,12 @@ html body .k_tl_row.kfc-kfol-follow {
 						'box-sizing: border-box !important;' +
 						'box-shadow: 0 0 10px rgba(0, 0, 0, 0.14) !important;' +
 					'}' +
-					'.k_read_floor, .k_midx, .k_tl_list, .k_sres, .k_prof, .k_msg_list, .k_post, .k_pf { background-color: #FFFFFF !important; }'
+					'html #alldiv:has(.k_read_floor) { background-color: ' + readMainBg + ' !important; }' +
+					'.k_midx, .k_tl_list, .k_sres, .k_prof, .k_msg_list, .k_pf { background-color: ' + cardWhiteBg + ' !important; }' +
+					'html body .k_read_floor { background-color: ' + postWhiteBg + ' !important; }' +
+					'html body .k_read_floor.kfc-kfol-follow { background-color: ' + postFollowBg + ' !important; }' +
+					'html body .k_read_head, html body .k_fp, html body .k_post { background-color: ' + postCreamBg + ' !important; }' +
+					'html body .k_fp textarea[name="atc_content"], html body .k_post textarea[name="atc_content"] { background-color: ' + postInputBg + ' !important; }'
 				);
 			} else {
 				css.push(
@@ -4099,7 +4395,12 @@ html body .k_tl_row.kfc-kfol-follow {
 						'box-sizing: content-box !important;' +
 						'box-shadow: 0 0 12px rgba(0, 0, 0, 0.14) !important;' +
 					'}' +
-					'.k_rdfloor, .k_floormain { background-color: #FFFFFF !important; }'
+					'html #alldiv:has(.k_rdfloor) { background-color: ' + readMainBg + ' !important; }' +
+					'html body .k_rdfloor { background-color: ' + postWhiteBg + ' !important; }' +
+					'html body .k_rdfloor.kfc-kfol-follow { background-color: ' + postFollowBg + ' !important; }' +
+					'html body .k_rdfloor .k_floormain { background-color: transparent !important; }' +
+					'html body .k_rdhead { background-color: ' + postCreamBg + ' !important; }' +
+					'html body form[name="FORM"] textarea[name="atc_content"], html body form[name="FORM"] input.input { background-color: ' + postInputBg + ' !important; }'
 				);
 			}
 		}
@@ -4114,11 +4415,11 @@ html body .k_tl_row.kfc-kfol-follow {
 	var kfcSetRootBg = false;
 	function applyTheme(theme) {
 		CURRENT_THEME = Object.assign({}, DEFAULT_THEME, theme || {});
-		var hasCustomBg = !CURRENT_THEME.allowExtBg && (!!CURRENT_THEME.customUrl || (CURRENT_THEME.customColor && CURRENT_THEME.customColor.toUpperCase() !== '#FFFBF4'));
+		var hasCustomBg = !CURRENT_THEME.allowExtBg && (!!CURRENT_THEME.customUrl || !!CURRENT_THEME.darkMode || (CURRENT_THEME.customColor && CURRENT_THEME.customColor.toUpperCase() !== '#FFFBF4'));
 		if (document.documentElement) {
 			// 默认背景或开启「允许其它插件覆盖背景」时，绝不写行内 backgroundColor，避免阻挡「保护眼睛」等护眼扩展
 			if (hasCustomBg) {
-				var targetBg = CURRENT_THEME.customColor || '#FFFBF4';
+				var targetBg = (!CURRENT_THEME.customUrl && CURRENT_THEME.darkMode) ? '#16181D' : (CURRENT_THEME.customColor || '#FFFBF4');
 				if (document.documentElement.style.backgroundColor !== targetBg) {
 					document.documentElement.style.backgroundColor = targetBg;
 				}
@@ -4414,13 +4715,32 @@ html body .k_tl_row.kfc-kfol-follow {
 		var reader = new FileReader();
 		reader.onload = function () {
 			var dataUrl = reader.result;
-			// 小于 1.2MB 直接使用原图保留无损画质
-			if (!dataUrl || file.size <= 1.2 * 1024 * 1024) {
-				cb(dataUrl, null);
+			if (!dataUrl) {
+				cb(null, null, '图片解析失败');
 				return;
 			}
 			var img = new Image();
 			img.onload = function () {
+				var thumbUrl = dataUrl;
+				try {
+					var tc = document.createElement('canvas');
+					tc.width = 160;
+					tc.height = 90;
+					var tctx = tc.getContext('2d');
+					var sw = img.naturalWidth || img.width;
+					var sh = img.naturalHeight || img.height;
+					var scale = Math.max(160 / sw, 90 / sh);
+					var dw = sw * scale;
+					var dh = sh * scale;
+					tctx.drawImage(img, (160 - dw) / 2, (90 - dh) / 2, dw, dh);
+					thumbUrl = tc.toDataURL('image/jpeg', 0.76);
+				} catch (e) {}
+
+				// 小于 1.2MB 直接使用原图保留无损画质
+				if (file.size <= 1.2 * 1024 * 1024) {
+					cb(dataUrl, thumbUrl, null);
+					return;
+				}
 				var maxDim = 1920;
 				var w = img.naturalWidth || img.width;
 				var h = img.naturalHeight || img.height;
@@ -4436,16 +4756,152 @@ html body .k_tl_row.kfc-kfol-follow {
 				ctx.drawImage(img, 0, 0, w, h);
 				try {
 					var compressed = canvas.toDataURL('image/jpeg', 0.85);
-					cb(compressed, null);
+					cb(compressed, thumbUrl, null);
 				} catch (e) {
-					cb(dataUrl, null);
+					cb(dataUrl, thumbUrl, null);
 				}
 			};
-			img.onerror = function () { cb(null, '图片解析失败'); };
+			img.onerror = function () { cb(null, null, '图片解析失败'); };
 			img.src = dataUrl;
 		};
-		reader.onerror = function () { cb(null, '读取本地文件失败'); };
+		reader.onerror = function () { cb(null, null, '读取本地文件失败'); };
 		reader.readAsDataURL(file);
+	}
+
+	function isPresetUrl(url) {
+		if (!url) return false;
+		for (var i = 0; i < PRESET_BACKGROUNDS.length; i++) {
+			if (PRESET_BACKGROUNDS[i].url && PRESET_BACKGROUNDS[i].url === url) return true;
+		}
+		return false;
+	}
+
+	function isPresetActive(p) {
+		if (CURRENT_THEME.allowExtBg) return false;
+		if (p.type === 'image') return CURRENT_THEME.customUrl === p.url;
+		if (p.type === 'dark') return !CURRENT_THEME.customUrl && !!CURRENT_THEME.darkMode;
+		if (p.type === 'color') {
+			return !CURRENT_THEME.customUrl && !CURRENT_THEME.darkMode &&
+				String(CURRENT_THEME.customColor || '#FFFBF4').toUpperCase() === p.color.toUpperCase();
+		}
+		return false;
+	}
+
+	function addUserCustomBg(url, thumb) {
+		if (!url || isPresetUrl(url)) return;
+		USER_CUSTOM_BGS = loadCustomBgs();
+		USER_CUSTOM_BGS = USER_CUSTOM_BGS.filter(function (x) { return x.url !== url; });
+		USER_CUSTOM_BGS.push({
+			id: 'u_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+			url: url,
+			thumb: thumb || url
+		});
+		if (USER_CUSTOM_BGS.length > 9) {
+			USER_CUSTOM_BGS = USER_CUSTOM_BGS.slice(USER_CUSTOM_BGS.length - 9);
+		}
+		saveCustomBgs(USER_CUSTOM_BGS);
+	}
+
+	function removeUserCustomBg(id) {
+		USER_CUSTOM_BGS = loadCustomBgs();
+		var removed = null;
+		USER_CUSTOM_BGS = USER_CUSTOM_BGS.filter(function (x) {
+			if (x.id === id) {
+				removed = x;
+				return false;
+			}
+			return true;
+		});
+		saveCustomBgs(USER_CUSTOM_BGS);
+		return removed;
+	}
+
+	function renderBgGallery(gridEl, onApplyPatch, onAddClick) {
+		if (!gridEl) return;
+		gridEl.innerHTML = '';
+
+		// 1. 内置预设（原版米黄 / 暗黑 / 苍雪，仅缩略图/色块，不可删除）
+		PRESET_BACKGROUNDS.forEach(function (p) {
+			var wrap = document.createElement('div');
+			wrap.className = 'kfc-preset-wrap';
+			var btn = document.createElement('button');
+			btn.type = 'button';
+			btn.className = 'kfc-preset-btn' + (isPresetActive(p) ? ' kfc-active' : '');
+			btn.dataset.presetId = p.id;
+			if (p.type === 'image') {
+				var img = document.createElement('img');
+				img.src = p.thumb;
+				img.alt = '';
+				btn.appendChild(img);
+			} else {
+				var sw = document.createElement('span');
+				sw.className = 'kfc-preset-swatch ' + (p.type === 'dark' ? 'kfc-preset-swatch-dark' : 'kfc-preset-swatch-cream');
+				btn.appendChild(sw);
+			}
+			btn.addEventListener('click', function () {
+				if (p.type === 'image') {
+					onApplyPatch({ customUrl: p.url, darkMode: false, allowExtBg: false }, '已应用预设背景并保存。');
+				} else if (p.type === 'dark') {
+					onApplyPatch({ customUrl: '', customColor: p.color, darkMode: true, allowExtBg: false }, '已切换至暗黑预设并保存。');
+				} else {
+					onApplyPatch({ customUrl: '', customColor: p.color, darkMode: false, allowExtBg: false }, '已切换至原版米黄预设并保存。');
+				}
+			});
+			wrap.appendChild(btn);
+			gridEl.appendChild(wrap);
+		});
+
+		// 2. 用户自定义背景列表（可点击切换、可点击右上角 × 删除）
+		USER_CUSTOM_BGS.forEach(function (item) {
+			var wrap = document.createElement('div');
+			wrap.className = 'kfc-preset-wrap';
+			var btn = document.createElement('button');
+			btn.type = 'button';
+			var active = !CURRENT_THEME.allowExtBg && CURRENT_THEME.customUrl === item.url;
+			btn.className = 'kfc-preset-btn' + (active ? ' kfc-active' : '');
+			btn.dataset.customId = item.id;
+			var img = document.createElement('img');
+			img.src = item.thumb || item.url;
+			img.alt = '';
+			btn.appendChild(img);
+			btn.addEventListener('click', function () {
+				onApplyPatch({ customUrl: item.url, darkMode: false, allowExtBg: false }, '已应用自定义背景并保存。');
+			});
+
+			var delBtn = document.createElement('button');
+			delBtn.type = 'button';
+			delBtn.className = 'kfc-preset-del';
+			delBtn.textContent = '×';
+			delBtn.title = '删除该自定义背景';
+			delBtn.addEventListener('click', function (e) {
+				e.preventDefault();
+				e.stopPropagation();
+				var removed = removeUserCustomBg(item.id);
+				if (removed && CURRENT_THEME.customUrl === removed.url) {
+					onApplyPatch({ customUrl: '', customColor: '#FFFBF4', darkMode: false }, '已删除自定义背景并恢复原版米黄。');
+				} else {
+					renderBgGallery(gridEl, onApplyPatch, onAddClick);
+				}
+			});
+
+			wrap.appendChild(btn);
+			wrap.appendChild(delBtn);
+			gridEl.appendChild(wrap);
+		});
+
+		// 3. 添加自定义背景按钮（+）
+		var addWrap = document.createElement('div');
+		addWrap.className = 'kfc-preset-wrap';
+		var addBtn = document.createElement('button');
+		addBtn.type = 'button';
+		addBtn.className = 'kfc-preset-add';
+		addBtn.textContent = '+';
+		addBtn.title = '添加自定义背景图片';
+		addBtn.addEventListener('click', function () {
+			if (typeof onAddClick === 'function') onAddClick();
+		});
+		addWrap.appendChild(addBtn);
+		gridEl.appendChild(addWrap);
 	}
 
 	function mountThemePanel(ils) {
@@ -4463,6 +4919,7 @@ html body .k_tl_row.kfc-kfol-follow {
 					'<button type="button" class="kfc-mini-btn" id="kfc-reset-bg">恢复默认</button>' +
 				'</span>' +
 			'</div>' +
+			'<div class="kfc-preset-grid" id="kfc-preset-grid"></div>' +
 			'<div class="kfc-custom-panel" id="kfc-custom-panel">' +
 				'<div class="kfc-custom-row">' +
 					'<label for="kfc-bg-url">图片链接</label>' +
@@ -4472,7 +4929,7 @@ html body .k_tl_row.kfc-kfol-follow {
 				'<div class="kfc-custom-row">' +
 					'<label>本地图片</label>' +
 					'<input type="file" id="kfc-bg-file" accept="image/*" style="display:none;">' +
-					'<button type="button" class="kfc-mini-btn" id="kfc-pick-file">选择本地图片…</button>' +
+					'<button type="button" class="kfc-mini-btn" id="kfc-pick-file">添加本地图片…</button>' +
 					'<button type="button" class="kfc-mini-btn" id="kfc-clear-img">清除图片</button>' +
 				'</div>' +
 				'<div class="kfc-custom-row">' +
@@ -4492,19 +4949,25 @@ html body .k_tl_row.kfc-kfol-follow {
 				'</div>' +
 				'<div class="kfc-custom-row">' +
 					'<label for="kfc-panel-op">主体不透</label>' +
-					'<input type="range" id="kfc-panel-op" min="80" max="100" step="1">' +
+					'<input type="range" id="kfc-panel-op" min="40" max="100" step="1">' +
 					'<span class="kfc-custom-val" id="kfc-panel-op-val">96%</span>' +
+				'</div>' +
+				'<div class="kfc-custom-row">' +
+					'<label for="kfc-post-op">帖内透明度</label>' +
+					'<input type="range" id="kfc-post-op" min="40" max="100" step="1">' +
+					'<span class="kfc-custom-val" id="kfc-post-op-val">96%</span>' +
 				'</div>' +
 				'<div class="kfc-custom-row">' +
 					'<label class="kfc-custom-chk" title="开启后脚本暂停自定义背景锁定，允许「保护眼睛」、Dark Reader 等浏览器插件自由覆盖页面背景">' +
 						'<input type="checkbox" id="kfc-allow-ext-bg"> 允许其它插件覆盖背景' +
 					'</label>' +
 				'</div>' +
-				'<div class="kfc-custom-tip" id="kfc-custom-tip">支持图片 URL 或本地上传，自动保存并在全站生效。</div>' +
+				'<div class="kfc-custom-tip" id="kfc-custom-tip">预设不可删除；点击 + 或添加图片/链接即可保存并随时删除自定义背景。</div>' +
 			'</div>';
 
 		ils.appendChild(box);
 
+		var presetGrid = box.querySelector('#kfc-preset-grid');
 		var customPanel = box.querySelector('#kfc-custom-panel');
 		var toggleCustomBtn = box.querySelector('#kfc-toggle-custom');
 		var resetBgBtn = box.querySelector('#kfc-reset-bg');
@@ -4519,25 +4982,32 @@ html body .k_tl_row.kfc-kfol-follow {
 		var dimVal = box.querySelector('#kfc-bg-dim-val');
 		var opRange = box.querySelector('#kfc-panel-op');
 		var opVal = box.querySelector('#kfc-panel-op-val');
+		var postOpRange = box.querySelector('#kfc-post-op');
+		var postOpVal = box.querySelector('#kfc-post-op-val');
 		var allowExtChk = box.querySelector('#kfc-allow-ext-bg');
 		var tipEl = box.querySelector('#kfc-custom-tip');
 
 		function syncUI() {
 			var opened = customPanel.classList.contains('kfc-open');
 			toggleCustomBtn.textContent = opened ? '收起' : '展开设置';
-			urlInput.value = (CURRENT_THEME.customUrl && CURRENT_THEME.customUrl.indexOf('data:') !== 0)
+			var isLocal = CURRENT_THEME.customUrl && CURRENT_THEME.customUrl.indexOf('data:') === 0;
+			var isPreset = isPresetUrl(CURRENT_THEME.customUrl);
+			urlInput.value = (CURRENT_THEME.customUrl && !isLocal && !isPreset)
 				? CURRENT_THEME.customUrl
 				: '';
-			urlInput.placeholder = (CURRENT_THEME.customUrl && CURRENT_THEME.customUrl.indexOf('data:') === 0)
-				? '当前已使用本地上传背景图'
-				: '输入 https://... 图片地址';
+			urlInput.placeholder = isPreset
+				? '当前已使用预设背景图'
+				: (isLocal ? '当前已使用本地上传背景图' : '输入 https://... 图片地址');
 			colorInput.value = CURRENT_THEME.customColor || '#FFFBF4';
 			modeSelect.value = CURRENT_THEME.bgMode || 'cover';
 			dimRange.value = String(CURRENT_THEME.bgDim != null ? CURRENT_THEME.bgDim : 10);
 			dimVal.textContent = dimRange.value + '%';
 			opRange.value = String(CURRENT_THEME.panelOpacity != null ? CURRENT_THEME.panelOpacity : 96);
 			opVal.textContent = opRange.value + '%';
+			postOpRange.value = String(CURRENT_THEME.postOpacity != null ? CURRENT_THEME.postOpacity : 96);
+			postOpVal.textContent = postOpRange.value + '%';
 			if (allowExtChk) allowExtChk.checked = !!CURRENT_THEME.allowExtBg;
+			renderBgGallery(presetGrid, updateAndSave, function () { fileInput.click(); });
 		}
 
 		function updateAndSave(patch, msg) {
@@ -4560,14 +5030,15 @@ html body .k_tl_row.kfc-kfol-follow {
 		applyUrlBtn.addEventListener('click', function () {
 			var val = (urlInput.value || '').trim();
 			if (!val) {
-				updateAndSave({ customUrl: '' }, '已清除背景图，当前使用纯色背景。');
+				updateAndSave({ customUrl: '', darkMode: false }, '已清除背景图，当前使用纯色背景。');
 				return;
 			}
 			if (!/^(https?:\/\/|data:image\/)/i.test(val)) {
 				tipEl.textContent = '请输入以 http:// 或 https:// 开头的有效图片地址。';
 				return;
 			}
-			updateAndSave({ customUrl: val }, '已应用自定义背景图并保存。');
+			addUserCustomBg(val, val);
+			updateAndSave({ customUrl: val, darkMode: false, allowExtBg: false }, '已添加并应用自定义背景图。');
 		});
 
 		urlInput.addEventListener('keydown', function (e) {
@@ -4585,22 +5056,23 @@ html body .k_tl_row.kfc-kfol-follow {
 			var file = fileInput.files && fileInput.files[0];
 			if (!file) return;
 			tipEl.textContent = '正在处理本地图片…';
-			compressLocalImage(file, function (dataUrl, err) {
+			compressLocalImage(file, function (dataUrl, thumbUrl, err) {
 				if (err || !dataUrl) {
 					tipEl.textContent = err || '图片处理失败';
 					return;
 				}
-				updateAndSave({ customUrl: dataUrl }, '已应用本地背景图（' + file.name + '）并保存。');
+				addUserCustomBg(dataUrl, thumbUrl);
+				updateAndSave({ customUrl: dataUrl, darkMode: false, allowExtBg: false }, '已添加并应用本地背景图（' + file.name + '）。');
 			});
 			fileInput.value = '';
 		});
 
 		clearImgBtn.addEventListener('click', function () {
-			updateAndSave({ customUrl: '' }, '已清除自定义背景图。');
+			updateAndSave({ customUrl: '', darkMode: false }, '已清除自定义背景图。');
 		});
 
 		colorInput.addEventListener('input', function () {
-			updateAndSave({ customColor: colorInput.value });
+			updateAndSave({ customColor: colorInput.value, darkMode: false });
 		});
 
 		modeSelect.addEventListener('change', function () {
@@ -4615,6 +5087,11 @@ html body .k_tl_row.kfc-kfol-follow {
 		opRange.addEventListener('input', function () {
 			opVal.textContent = opRange.value + '%';
 			updateAndSave({ panelOpacity: Number(opRange.value) });
+		});
+
+		postOpRange.addEventListener('input', function () {
+			postOpVal.textContent = postOpRange.value + '%';
+			updateAndSave({ postOpacity: Number(postOpRange.value) });
 		});
 
 		if (allowExtChk) {
@@ -4657,6 +5134,7 @@ html body .k_tl_row.kfc-kfol-follow {
 				'</div>' +
 				'<div class="kfc-kfol-dlg-b">' +
 					'<fieldset><legend>背景图片与底色</legend>' +
+						'<div class="kfc-preset-grid" id="kfc-mbg-preset-grid"></div>' +
 						'<div class="kfc-custom-row">' +
 							'<label for="kfc-mbg-url">图片链接</label>' +
 							'<input type="text" id="kfc-mbg-url" placeholder="输入 https://... 图片地址">' +
@@ -4665,7 +5143,7 @@ html body .k_tl_row.kfc-kfol-follow {
 						'<div class="kfc-custom-row">' +
 							'<label>本地图片</label>' +
 							'<input type="file" id="kfc-mbg-file" accept="image/*" style="display:none;">' +
-							'<button type="button" class="kfc-mini-btn" id="kfc-mbg-pick">选择本地图片…</button>' +
+							'<button type="button" class="kfc-mini-btn" id="kfc-mbg-pick">添加本地图片…</button>' +
 							'<button type="button" class="kfc-mini-btn" id="kfc-mbg-clear">清除图片</button>' +
 						'</div>' +
 						'<div class="kfc-custom-row">' +
@@ -4685,15 +5163,20 @@ html body .k_tl_row.kfc-kfol-follow {
 						'</div>' +
 						'<div class="kfc-custom-row">' +
 							'<label for="kfc-mbg-op">主体不透</label>' +
-							'<input type="range" id="kfc-mbg-op" min="80" max="100" step="1">' +
+							'<input type="range" id="kfc-mbg-op" min="40" max="100" step="1">' +
 							'<span class="kfc-custom-val" id="kfc-mbg-op-val">96%</span>' +
+						'</div>' +
+						'<div class="kfc-custom-row">' +
+							'<label for="kfc-mbg-post-op">帖内透明度</label>' +
+							'<input type="range" id="kfc-mbg-post-op" min="40" max="100" step="1">' +
+							'<span class="kfc-custom-val" id="kfc-mbg-post-op-val">96%</span>' +
 						'</div>' +
 						'<div class="kfc-custom-row">' +
 							'<label class="kfc-custom-chk" title="开启后脚本暂停自定义背景锁定，允许「保护眼睛」、Dark Reader 等浏览器插件自由覆盖页面背景">' +
 								'<input type="checkbox" id="kfc-mbg-allow-ext"> 允许其它插件覆盖背景' +
 							'</label>' +
 						'</div>' +
-						'<div class="kfc-custom-tip" id="kfc-mbg-tip">支持图片 URL 或本地上传，自动保存并在全站生效。</div>' +
+						'<div class="kfc-custom-tip" id="kfc-mbg-tip">预设不可删除；点击 + 或添加图片/链接即可保存并随时删除自定义背景。</div>' +
 					'</fieldset>' +
 				'</div>' +
 				'<div class="kfc-kfol-dlg-f">' +
@@ -4704,6 +5187,7 @@ html body .k_tl_row.kfc-kfol-follow {
 
 		document.body.appendChild(mask);
 
+		var mPresetGrid = mask.querySelector('#kfc-mbg-preset-grid');
 		var urlInput = mask.querySelector('#kfc-mbg-url');
 		var fileInput = mask.querySelector('#kfc-mbg-file');
 		var colorInput = mask.querySelector('#kfc-mbg-color');
@@ -4712,23 +5196,30 @@ html body .k_tl_row.kfc-kfol-follow {
 		var dimVal = mask.querySelector('#kfc-mbg-dim-val');
 		var opRange = mask.querySelector('#kfc-mbg-op');
 		var opVal = mask.querySelector('#kfc-mbg-op-val');
+		var postOpRange = mask.querySelector('#kfc-mbg-post-op');
+		var postOpVal = mask.querySelector('#kfc-mbg-post-op-val');
 		var allowExtChk = mask.querySelector('#kfc-mbg-allow-ext');
 		var tipEl = mask.querySelector('#kfc-mbg-tip');
 
 		function syncModalUI() {
-			urlInput.value = (CURRENT_THEME.customUrl && CURRENT_THEME.customUrl.indexOf('data:') !== 0)
+			var isLocal = CURRENT_THEME.customUrl && CURRENT_THEME.customUrl.indexOf('data:') === 0;
+			var isPreset = isPresetUrl(CURRENT_THEME.customUrl);
+			urlInput.value = (CURRENT_THEME.customUrl && !isLocal && !isPreset)
 				? CURRENT_THEME.customUrl
 				: '';
-			urlInput.placeholder = (CURRENT_THEME.customUrl && CURRENT_THEME.customUrl.indexOf('data:') === 0)
-				? '当前已使用本地上传背景图'
-				: '输入 https://... 图片地址';
+			urlInput.placeholder = isPreset
+				? '当前已使用预设背景图'
+				: (isLocal ? '当前已使用本地上传背景图' : '输入 https://... 图片地址');
 			colorInput.value = CURRENT_THEME.customColor || '#FFFBF4';
 			modeSelect.value = CURRENT_THEME.bgMode || 'cover';
 			dimRange.value = String(CURRENT_THEME.bgDim != null ? CURRENT_THEME.bgDim : 10);
 			dimVal.textContent = dimRange.value + '%';
 			opRange.value = String(CURRENT_THEME.panelOpacity != null ? CURRENT_THEME.panelOpacity : 96);
 			opVal.textContent = opRange.value + '%';
+			postOpRange.value = String(CURRENT_THEME.postOpacity != null ? CURRENT_THEME.postOpacity : 96);
+			postOpVal.textContent = postOpRange.value + '%';
 			if (allowExtChk) allowExtChk.checked = !!CURRENT_THEME.allowExtBg;
+			renderBgGallery(mPresetGrid, updateAndSaveModal, function () { fileInput.click(); });
 		}
 
 		function updateAndSaveModal(patch, msg) {
@@ -4748,33 +5239,35 @@ html body .k_tl_row.kfc-kfol-follow {
 		mask.querySelector('#kfc-mbg-apply').addEventListener('click', function () {
 			var val = (urlInput.value || '').trim();
 			if (!val) {
-				updateAndSaveModal({ customUrl: '' }, '已清除背景图，当前使用纯色背景。');
+				updateAndSaveModal({ customUrl: '', darkMode: false }, '已清除背景图，当前使用纯色背景。');
 				return;
 			}
 			if (!/^(https?:\/\/|data:image\/)/i.test(val)) {
 				tipEl.textContent = '请输入以 http:// 或 https:// 开头的有效图片地址。';
 				return;
 			}
-			updateAndSaveModal({ customUrl: val }, '已应用自定义背景图并保存。');
+			addUserCustomBg(val, val);
+			updateAndSaveModal({ customUrl: val, darkMode: false, allowExtBg: false }, '已添加并应用自定义背景图。');
 		});
 		mask.querySelector('#kfc-mbg-pick').addEventListener('click', function () { fileInput.click(); });
 		fileInput.addEventListener('change', function () {
 			var file = fileInput.files && fileInput.files[0];
 			if (!file) return;
 			tipEl.textContent = '正在处理本地图片…';
-			compressLocalImage(file, function (dataUrl, err) {
+			compressLocalImage(file, function (dataUrl, thumbUrl, err) {
 				if (err || !dataUrl) {
 					tipEl.textContent = err || '图片处理失败';
 					return;
 				}
-				updateAndSaveModal({ customUrl: dataUrl }, '已应用本地背景图（' + file.name + '）并保存。');
+				addUserCustomBg(dataUrl, thumbUrl);
+				updateAndSaveModal({ customUrl: dataUrl, darkMode: false, allowExtBg: false }, '已添加并应用本地背景图（' + file.name + '）。');
 			});
 			fileInput.value = '';
 		});
 		mask.querySelector('#kfc-mbg-clear').addEventListener('click', function () {
-			updateAndSaveModal({ customUrl: '' }, '已清除自定义背景图。');
+			updateAndSaveModal({ customUrl: '', darkMode: false }, '已清除自定义背景图。');
 		});
-		colorInput.addEventListener('input', function () { updateAndSaveModal({ customColor: colorInput.value }); });
+		colorInput.addEventListener('input', function () { updateAndSaveModal({ customColor: colorInput.value, darkMode: false }); });
 		modeSelect.addEventListener('change', function () { updateAndSaveModal({ bgMode: modeSelect.value }); });
 		dimRange.addEventListener('input', function () {
 			dimVal.textContent = dimRange.value + '%';
@@ -4783,6 +5276,10 @@ html body .k_tl_row.kfc-kfol-follow {
 		opRange.addEventListener('input', function () {
 			opVal.textContent = opRange.value + '%';
 			updateAndSaveModal({ panelOpacity: Number(opRange.value) });
+		});
+		postOpRange.addEventListener('input', function () {
+			postOpVal.textContent = postOpRange.value + '%';
+			updateAndSaveModal({ postOpacity: Number(postOpRange.value) });
 		});
 		if (allowExtChk) {
 			allowExtChk.addEventListener('change', function () {

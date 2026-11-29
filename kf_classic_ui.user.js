@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         KF 绯月论坛经典旧版界面（融合 KFOnline 助手）
 // @namespace    https://bbs.kfpromax.com/
-// @version      2.2.6
+// @version      2.2.7
 // @description  还原绯月论坛电脑版与手机版经典旧版界面，支持自定义背景（兼容护眼扩展）与小游戏自动折叠；融合 KFOnline 助手常用功能，可在油猴菜单一键开关避让原版插件。
 // @author       Saito-Sakuya
 // @license      MIT
@@ -2254,17 +2254,31 @@ html .indexlbtc a.kfc-kfol-end:hover {
 	border: 1px solid #CCCCCC;
 }
 .kfc-kfol-follow-tag {
-	display: inline-block;
-	margin-left: 4px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+	height: 18px;
+	margin: 0 4px 0 6px;
 	padding: 0 5px;
 	font-size: 11px;
 	font-weight: bold;
-	line-height: 16px;
+	line-height: 1;
 	letter-spacing: 0 !important;
 	color: #D95B00;
 	background: #FFF3E0;
 	border: 1px solid #FFBD7A;
+	border-radius: 3px;
 	vertical-align: middle;
+	position: relative;
+	top: -1px;
+}
+.indexlbtc_t .kfc-kfol-follow-tag {
+	margin: 0 7px 0 -3px;
+	top: -2px;
+}
+.readidmsbottom .kfc-kfol-follow-tag {
+	margin: 0 0 0 6px;
 }
 html body .k_rdfloor.kfc-kfol-follow {
 	border: 2px solid #ff8f45 !important;
@@ -3795,16 +3809,26 @@ table.thread2, table[width="100%"][cellspacing="0"] {
 	vertical-align: middle;
 }
 .kfc-kfol-follow-tag {
-	display: inline-block;
-	margin-left: 4px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+	height: 18px;
+	margin: 0 5px 0 0;
 	padding: 0 5px;
 	font-size: 11px;
 	font-weight: bold;
-	line-height: 16px;
+	line-height: 1;
 	color: #D95B00;
 	background-color: #FFF3E0;
 	border: 1px solid #FFBD7A;
+	border-radius: 3px;
 	vertical-align: middle;
+	position: relative;
+	top: -1px;
+}
+.k_read_user .kfc-kfol-follow-tag {
+	margin: 0 0 0 5px;
 }
 html body .k_read_floor.kfc-kfol-follow {
 	border: 2px solid #ff8f45 !important;

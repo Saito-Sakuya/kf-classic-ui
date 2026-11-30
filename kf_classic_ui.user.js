@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         KF 绯月论坛经典旧版界面（融合 KFOnline 助手）
 // @namespace    https://bbs.kfpromax.com/
-// @version      2.2.9
+// @version      2.2.10
 // @description  还原绯月论坛电脑版与手机版经典旧版界面，支持自定义背景（兼容护眼扩展）与小游戏自动折叠；融合 KFOnline 助手常用功能，可在油猴菜单一键开关避让原版插件。
 // @author       Saito-Sakuya
 // @license      MIT
@@ -79,6 +79,8 @@
 		bgDim: 10,                 // 背景图柔化遮罩透明度 (0-80)
 		panelOpacity: 96,          // 有背景图时 #alldiv 主体区域不透明度 (40-100)
 		postOpacity: 96,           // 有背景图时帖子内楼层与回帖区不透明度 (40-100)
+		homeFontColor: '',         // 主页字体颜色（留空使用默认）
+		followColor: '',           // 关注高亮颜色（留空使用默认 #ff8f45）
 		allowExtBg: false          // 允许其它浏览器插件覆盖背景（如「保护眼睛」、Dark Reader 等）
 	};
 
@@ -2211,6 +2213,13 @@ a.k_msg_tab:hover { color: #ff8f45; background: #EEEEFF; text-decoration: none; 
 	font-size: 11px;
 	color: #666666;
 }
+.kfc-color-hex {
+	flex: 1 1 auto;
+	min-width: 0;
+	font-size: 11px;
+	color: #666666;
+	font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+}
 .kfc-mini-btn {
 	height: 24px;
 	line-height: 22px;
@@ -4142,6 +4151,7 @@ html body .k_tl_row.kfc-kfol-follow {
 }
 .kfc-custom-row input[type="range"] { flex: 1 1 auto; min-width: 0; margin: 0; }
 .kfc-custom-val { flex: 0 0 36px; text-align: right; font-size: 12px; color: #666666; }
+.kfc-color-hex { flex: 1 1 auto; min-width: 0; font-size: 12px; color: #666666; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
 .kfc-custom-tip { font-size: 12px; color: #777777; line-height: 1.5; margin-top: 6px; }
 .kfc-preset-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px; }
 .kfc-preset-wrap { position: relative; }
@@ -4166,13 +4176,30 @@ html body .k_tl_row.kfc-kfol-follow {
 		});
 	}
 
+	function normalizeHexColor(val) {
+		var s = String(val || '').trim();
+		return /^#[0-9a-f]{6}$/i.test(s) ? s.toUpperCase() : '';
+	}
+
+	function hexToRgb(hex) {
+		var h = normalizeHexColor(hex);
+		if (!h) return null;
+		return {
+			r: parseInt(h.slice(1, 3), 16),
+			g: parseInt(h.slice(3, 5), 16),
+			b: parseInt(h.slice(5, 7), 16)
+		};
+	}
+
 	function buildThemeCss(theme) {
 		var allowExt = !!theme.allowExtBg;
 		var hasCustomImg = !allowExt && !!theme.customUrl;
 		var isDark = !allowExt && !hasCustomImg && !!theme.darkMode;
 		var customColor = allowExt ? '#FFFBF4' : (isDark ? '#16181D' : (theme.customColor || '#FFFBF4'));
+		var homeFc = normalizeHexColor(theme.homeFontColor);
+		var followFc = normalizeHexColor(theme.followColor);
 		var hasCustomFont = KFOL_ENABLED && KFOL_CFG.threadFontSize && KFOL_CFG.threadFontSize >= 10;
-		if (!hasCustomImg && !isDark && customColor.toUpperCase() === '#FFFBF4' && !hasCustomFont) {
+		if (!hasCustomImg && !isDark && customColor.toUpperCase() === '#FFFBF4' && !homeFc && !followFc && !hasCustomFont) {
 			return '';
 		}
 
@@ -4304,7 +4331,7 @@ html body .k_tl_row.kfc-kfol-follow {
 					'}' +
 					'.ind_op_tx i, .ind_prog_head, .k_fch, html body .k_rdhead_meta, .k_prf_meta, .k_prf_item span,' +
 					'html body .k_rdfloor .k_floorhead span[style*="999"], html body .k_rdfloor .k_floorfoot,' +
-					'.kfc-custom-row label, .kfc-custom-val, .kfc-custom-tip, .kfc-kfol-opt, .kfc-kfol-inp-row label {' +
+					'.kfc-custom-row label, .kfc-custom-val, .kfc-color-hex, .kfc-custom-tip, .kfc-kfol-opt, .kfc-kfol-inp-row label {' +
 						'color: #9AA3B2 !important;' +
 					'}' +
 					'html body .k_rdfloor .k_floorhead, .k_msg_tbl th, .k_msgbox_tit, .kfc-kfol-dlg-h,' +
@@ -4402,6 +4429,108 @@ html body .k_tl_row.kfc-kfol-follow {
 					'html body .k_rdhead { background-color: ' + postCreamBg + ' !important; }' +
 					'html body form[name="FORM"] textarea[name="atc_content"], html body form[name="FORM"] input.input { background-color: ' + postInputBg + ' !important; }'
 				);
+			}
+		}
+
+		if (homeFc) {
+			if (isMobilePage) {
+				css.push(
+					'html body .k_midx:not(.kfc-kfol-follow) .k_midx_t,' +
+					'html body .index1 .indexlbtit a,' +
+					'html body .index1 li.indexlbtit2:not(.kfc-kfol-follow) a {' +
+						'color: ' + homeFc + ' !important;' +
+					'}'
+				);
+			} else {
+				css.push(
+					'html body .kf_idx .indexlbtc:not(.kfc-kfol-follow) a:not(.kfc-kfol-end),' +
+					'html body .indexlbtc:not(.kfc-kfol-follow) a:not(.kfc-kfol-end),' +
+					'html body .kf_idx .indexlbtit2 a,' +
+					'html body .indexlbtit2 a,' +
+					'html #alldiv:has(.kf_idx) .kf_ils .rightboxa a {' +
+						'color: ' + homeFc + ' !important;' +
+					'}'
+				);
+			}
+		}
+
+		if (followFc) {
+			var frgb = hexToRgb(followFc);
+			if (frgb) {
+				var fSoftBg = 'rgba(' + frgb.r + ',' + frgb.g + ',' + frgb.b + ',' + (isDark ? '0.18' : '0.12') + ')';
+				var fHoverBg = 'rgba(' + frgb.r + ',' + frgb.g + ',' + frgb.b + ',' + (isDark ? '0.26' : '0.20') + ')';
+				var fTagBg = 'rgba(' + frgb.r + ',' + frgb.g + ',' + frgb.b + ',' + (isDark ? '0.22' : '0.14') + ')';
+				var fBorder = 'rgba(' + frgb.r + ',' + frgb.g + ',' + frgb.b + ',0.52)';
+				var fGlow = 'rgba(' + frgb.r + ',' + frgb.g + ',' + frgb.b + ',0.52)';
+				var fPostAlpha = hasCustomImg
+					? (Math.max(40, Math.min(100, Number(theme.postOpacity != null ? theme.postOpacity : 96))) / 100)
+					: 1;
+				var fFloorBg = isDark
+					? ('rgb(' + Math.round(32 * 0.86 + frgb.r * 0.14) + ',' + Math.round(35 * 0.86 + frgb.g * 0.14) + ',' + Math.round(42 * 0.86 + frgb.b * 0.14) + ')')
+					: ('rgba(' + Math.round(255 * 0.94 + frgb.r * 0.06) + ',' + Math.round(255 * 0.94 + frgb.g * 0.06) + ',' + Math.round(255 * 0.94 + frgb.b * 0.06) + ',' + fPostAlpha.toFixed(2) + ')');
+				if (isMobilePage) {
+					css.push(
+						'html body .kfc-kfol-follow-tag {' +
+							'color: ' + followFc + ' !important;' +
+							'background-color: ' + fTagBg + ' !important;' +
+							'border-color: ' + fBorder + ' !important;' +
+						'}' +
+						'html body .k_read_floor.kfc-kfol-follow {' +
+							'border: 2px solid ' + followFc + ' !important;' +
+							'box-shadow: 0 0 6px 2px ' + fGlow + ' !important;' +
+							'background-color: ' + fFloorBg + ' !important;' +
+						'}' +
+						'html body .k_read_floor.kfc-kfol-follow .k_read_bar {' +
+							'background-color: ' + fTagBg + ' !important;' +
+							'border-bottom-color: ' + fBorder + ' !important;' +
+						'}' +
+						'html body .k_midx.kfc-kfol-follow, html body .k_tl_row.kfc-kfol-follow {' +
+							'background-color: ' + fSoftBg + ' !important;' +
+							'border-left: 3px solid ' + followFc + ' !important;' +
+						'}'
+					);
+				} else {
+					css.push(
+						'html body .kfc-kfol-follow-tag {' +
+							'color: ' + followFc + ' !important;' +
+							'background-color: ' + fTagBg + ' !important;' +
+							'border-color: ' + fBorder + ' !important;' +
+						'}' +
+						'html body .kf_idx .indexlbtc.kfc-kfol-follow a:not(.kfc-kfol-end),' +
+						'html body .indexlbtc.kfc-kfol-follow a:not(.kfc-kfol-end) {' +
+							'background-color: ' + fSoftBg + ' !important;' +
+							'box-shadow: inset 3px 0 0 0 ' + followFc + ', inset 1px 1px 2px 1px ' + fBorder + ' !important;' +
+							'color: ' + followFc + ' !important;' +
+						'}' +
+						'html body .kf_idx .indexlbtc.kfc-kfol-follow a:not(.kfc-kfol-end):hover,' +
+						'html body .indexlbtc.kfc-kfol-follow a:not(.kfc-kfol-end):hover {' +
+							'background-color: ' + fHoverBg + ' !important;' +
+							'color: ' + followFc + ' !important;' +
+						'}' +
+						'html body .thread1 tr.kfc-kfol-follow td {' +
+							'background-color: ' + fSoftBg + ' !important;' +
+						'}' +
+						'html body .thread1 tr.kfc-kfol-follow td:first-child {' +
+							'box-shadow: inset 3px 0 0 0 ' + followFc + ' !important;' +
+						'}' +
+						'html body .thread1 tr.kfc-kfol-follow td:nth-child(3) a {' +
+							'color: ' + followFc + ' !important;' +
+							'font-weight: bold !important;' +
+						'}' +
+						'html body .k_rdfloor.kfc-kfol-follow {' +
+							'border: 2px solid ' + followFc + ' !important;' +
+							'box-shadow: 0 0 6px 2px ' + fGlow + ' !important;' +
+							'background-color: ' + fFloorBg + ' !important;' +
+						'}' +
+						'html body .k_rdfloor.kfc-kfol-follow .k_floormain {' +
+							'box-shadow: inset 1px 1px 2px 1px ' + followFc + ' !important;' +
+						'}' +
+						'html body .k_rdfloor.kfc-kfol-follow .k_floorhead {' +
+							'background-color: ' + fTagBg + ' !important;' +
+							'border-bottom-color: ' + fBorder + ' !important;' +
+						'}'
+					);
+				}
 			}
 		}
 
@@ -4906,6 +5035,7 @@ html body .k_tl_row.kfc-kfol-follow {
 
 	function mountThemePanel(ils) {
 		if (!ils || ils.querySelector('#kfc-theme-box')) return;
+		if (location.pathname === '/login.php' || location.pathname === '/register.php') return;
 
 		var box = document.createElement('div');
 		box.id = 'kfc-theme-box';
@@ -4943,6 +5073,18 @@ html body .k_tl_row.kfc-kfol-follow {
 					'</select>' +
 				'</div>' +
 				'<div class="kfc-custom-row">' +
+					'<label for="kfc-home-fc">主页字体色</label>' +
+					'<input type="color" id="kfc-home-fc" value="#FF60AF">' +
+					'<span class="kfc-color-hex" id="kfc-home-fc-val">默认</span>' +
+					'<button type="button" class="kfc-mini-btn" id="kfc-home-fc-reset">默认</button>' +
+				'</div>' +
+				'<div class="kfc-custom-row">' +
+					'<label for="kfc-follow-fc">关注高亮色</label>' +
+					'<input type="color" id="kfc-follow-fc" value="#FF8F45">' +
+					'<span class="kfc-color-hex" id="kfc-follow-fc-val">默认</span>' +
+					'<button type="button" class="kfc-mini-btn" id="kfc-follow-fc-reset">默认</button>' +
+				'</div>' +
+				'<div class="kfc-custom-row">' +
 					'<label for="kfc-bg-dim">背景柔化</label>' +
 					'<input type="range" id="kfc-bg-dim" min="0" max="80" step="5">' +
 					'<span class="kfc-custom-val" id="kfc-bg-dim-val">15%</span>' +
@@ -4978,6 +5120,12 @@ html body .k_tl_row.kfc-kfol-follow {
 		var clearImgBtn = box.querySelector('#kfc-clear-img');
 		var colorInput = box.querySelector('#kfc-bg-color');
 		var modeSelect = box.querySelector('#kfc-bg-mode');
+		var homeFcInput = box.querySelector('#kfc-home-fc');
+		var homeFcVal = box.querySelector('#kfc-home-fc-val');
+		var homeFcReset = box.querySelector('#kfc-home-fc-reset');
+		var followFcInput = box.querySelector('#kfc-follow-fc');
+		var followFcVal = box.querySelector('#kfc-follow-fc-val');
+		var followFcReset = box.querySelector('#kfc-follow-fc-reset');
 		var dimRange = box.querySelector('#kfc-bg-dim');
 		var dimVal = box.querySelector('#kfc-bg-dim-val');
 		var opRange = box.querySelector('#kfc-panel-op');
@@ -5000,6 +5148,12 @@ html body .k_tl_row.kfc-kfol-follow {
 				: (isLocal ? '当前已使用本地上传背景图' : '输入 https://... 图片地址');
 			colorInput.value = CURRENT_THEME.customColor || '#FFFBF4';
 			modeSelect.value = CURRENT_THEME.bgMode || 'cover';
+			var hfc = normalizeHexColor(CURRENT_THEME.homeFontColor);
+			homeFcInput.value = hfc || (CURRENT_THEME.darkMode ? '#FF82BF' : '#FF60AF');
+			homeFcVal.textContent = hfc || '默认';
+			var ffc = normalizeHexColor(CURRENT_THEME.followColor);
+			followFcInput.value = ffc || '#FF8F45';
+			followFcVal.textContent = ffc || '默认';
 			dimRange.value = String(CURRENT_THEME.bgDim != null ? CURRENT_THEME.bgDim : 10);
 			dimVal.textContent = dimRange.value + '%';
 			opRange.value = String(CURRENT_THEME.panelOpacity != null ? CURRENT_THEME.panelOpacity : 96);
@@ -5073,6 +5227,20 @@ html body .k_tl_row.kfc-kfol-follow {
 
 		colorInput.addEventListener('input', function () {
 			updateAndSave({ customColor: colorInput.value, darkMode: false });
+		});
+
+		homeFcInput.addEventListener('input', function () {
+			updateAndSave({ homeFontColor: homeFcInput.value });
+		});
+		homeFcReset.addEventListener('click', function () {
+			updateAndSave({ homeFontColor: '' }, '已恢复默认主页字体颜色。');
+		});
+
+		followFcInput.addEventListener('input', function () {
+			updateAndSave({ followColor: followFcInput.value });
+		});
+		followFcReset.addEventListener('click', function () {
+			updateAndSave({ followColor: '' }, '已恢复默认关注高亮颜色。');
 		});
 
 		modeSelect.addEventListener('change', function () {
@@ -5157,6 +5325,18 @@ html body .k_tl_row.kfc-kfol-follow {
 							'</select>' +
 						'</div>' +
 						'<div class="kfc-custom-row">' +
+							'<label for="kfc-mbg-home-fc">主页字体色</label>' +
+							'<input type="color" id="kfc-mbg-home-fc" value="#5511DD">' +
+							'<span class="kfc-color-hex" id="kfc-mbg-home-fc-val">默认</span>' +
+							'<button type="button" class="kfc-mini-btn" id="kfc-mbg-home-fc-reset">默认</button>' +
+						'</div>' +
+						'<div class="kfc-custom-row">' +
+							'<label for="kfc-mbg-follow-fc">关注高亮色</label>' +
+							'<input type="color" id="kfc-mbg-follow-fc" value="#FF8F45">' +
+							'<span class="kfc-color-hex" id="kfc-mbg-follow-fc-val">默认</span>' +
+							'<button type="button" class="kfc-mini-btn" id="kfc-mbg-follow-fc-reset">默认</button>' +
+						'</div>' +
+						'<div class="kfc-custom-row">' +
 							'<label for="kfc-mbg-dim">背景柔化</label>' +
 							'<input type="range" id="kfc-mbg-dim" min="0" max="80" step="5">' +
 							'<span class="kfc-custom-val" id="kfc-mbg-dim-val">10%</span>' +
@@ -5192,6 +5372,12 @@ html body .k_tl_row.kfc-kfol-follow {
 		var fileInput = mask.querySelector('#kfc-mbg-file');
 		var colorInput = mask.querySelector('#kfc-mbg-color');
 		var modeSelect = mask.querySelector('#kfc-mbg-mode');
+		var mHomeFcInput = mask.querySelector('#kfc-mbg-home-fc');
+		var mHomeFcVal = mask.querySelector('#kfc-mbg-home-fc-val');
+		var mHomeFcReset = mask.querySelector('#kfc-mbg-home-fc-reset');
+		var mFollowFcInput = mask.querySelector('#kfc-mbg-follow-fc');
+		var mFollowFcVal = mask.querySelector('#kfc-mbg-follow-fc-val');
+		var mFollowFcReset = mask.querySelector('#kfc-mbg-follow-fc-reset');
 		var dimRange = mask.querySelector('#kfc-mbg-dim');
 		var dimVal = mask.querySelector('#kfc-mbg-dim-val');
 		var opRange = mask.querySelector('#kfc-mbg-op');
@@ -5212,6 +5398,12 @@ html body .k_tl_row.kfc-kfol-follow {
 				: (isLocal ? '当前已使用本地上传背景图' : '输入 https://... 图片地址');
 			colorInput.value = CURRENT_THEME.customColor || '#FFFBF4';
 			modeSelect.value = CURRENT_THEME.bgMode || 'cover';
+			var mhfc = normalizeHexColor(CURRENT_THEME.homeFontColor);
+			mHomeFcInput.value = mhfc || (isMobilePage ? '#5511DD' : (CURRENT_THEME.darkMode ? '#FF82BF' : '#FF60AF'));
+			mHomeFcVal.textContent = mhfc || '默认';
+			var mffc = normalizeHexColor(CURRENT_THEME.followColor);
+			mFollowFcInput.value = mffc || '#FF8F45';
+			mFollowFcVal.textContent = mffc || '默认';
 			dimRange.value = String(CURRENT_THEME.bgDim != null ? CURRENT_THEME.bgDim : 10);
 			dimVal.textContent = dimRange.value + '%';
 			opRange.value = String(CURRENT_THEME.panelOpacity != null ? CURRENT_THEME.panelOpacity : 96);
@@ -5268,6 +5460,10 @@ html body .k_tl_row.kfc-kfol-follow {
 			updateAndSaveModal({ customUrl: '', darkMode: false }, '已清除自定义背景图。');
 		});
 		colorInput.addEventListener('input', function () { updateAndSaveModal({ customColor: colorInput.value, darkMode: false }); });
+		mHomeFcInput.addEventListener('input', function () { updateAndSaveModal({ homeFontColor: mHomeFcInput.value }); });
+		mHomeFcReset.addEventListener('click', function () { updateAndSaveModal({ homeFontColor: '' }, '已恢复默认主页字体颜色。'); });
+		mFollowFcInput.addEventListener('input', function () { updateAndSaveModal({ followColor: mFollowFcInput.value }); });
+		mFollowFcReset.addEventListener('click', function () { updateAndSaveModal({ followColor: '' }, '已恢复默认关注高亮颜色。'); });
 		modeSelect.addEventListener('change', function () { updateAndSaveModal({ bgMode: modeSelect.value }); });
 		dimRange.addEventListener('input', function () {
 			dimVal.textContent = dimRange.value + '%';
@@ -5585,6 +5781,7 @@ html body .k_tl_row.kfc-kfol-follow {
 						'<div class="kfc-kfol-inp-row"><label>屏蔽用户名</label><textarea rows="2" data-s="blockUsers" placeholder="多个用逗号或换行分隔；也可在用户资料页点击「屏蔽该用户」一键加入"></textarea></div>' +
 						'<div class="kfc-kfol-inp-row"><label>屏蔽标题关键词</label><input type="text" data-s="blockKeywords" placeholder="多个用逗号分隔"></div>' +
 						'<div class="kfc-kfol-inp-row"><label>关注高亮用户</label><textarea rows="2" data-s="followUsers" placeholder="多个用逗号或换行分隔；首页、版块与帖子页均高亮显示"></textarea></div>' +
+						'<div class="kfc-kfol-inp-row"><label>关注高亮颜色</label><input type="color" id="kfc-kfol-follow-fc" style="width:38px;height:24px;padding:1px;border:1px solid #CCC;background:#FFF;cursor:pointer;"> <span class="kfc-color-hex" id="kfc-kfol-follow-fc-val">默认</span> <button type="button" class="kfc-mini-btn" id="kfc-kfol-follow-fc-reset">恢复默认</button></div>' +
 						'<div class="kfc-kfol-inp-row"><label>用户备注</label><textarea rows="2" data-s="userMemos" placeholder="每行一条：用户名=备注"></textarea></div>' +
 					'</fieldset>' +
 					'<div style="color:#777;font-size:11px;">提示：如需使用独立的原版 KF Online 助手扩展脚本，请在油猴菜单关闭「KFOnline 助手功能」即可完全避让。</div>' +
@@ -5610,6 +5807,31 @@ html body .k_tl_row.kfc-kfol-follow {
 		mask.querySelectorAll('[data-s]').forEach(function (el) {
 			el.value = KFOL_CFG[el.dataset.s] || '';
 		});
+		var kfolFollowFc = mask.querySelector('#kfc-kfol-follow-fc');
+		var kfolFollowFcVal = mask.querySelector('#kfc-kfol-follow-fc-val');
+		var kfolFollowFcReset = mask.querySelector('#kfc-kfol-follow-fc-reset');
+		function syncKfolFollowFcUI() {
+			var curFc = normalizeHexColor(CURRENT_THEME.followColor);
+			if (kfolFollowFc) kfolFollowFc.value = curFc || '#FF8F45';
+			if (kfolFollowFcVal) kfolFollowFcVal.textContent = curFc || '默认';
+		}
+		syncKfolFollowFcUI();
+		if (kfolFollowFc) {
+			kfolFollowFc.addEventListener('input', function () {
+				var nextTheme = Object.assign({}, CURRENT_THEME, { followColor: kfolFollowFc.value });
+				applyTheme(nextTheme);
+				saveTheme(CURRENT_THEME);
+				syncKfolFollowFcUI();
+			});
+		}
+		if (kfolFollowFcReset) {
+			kfolFollowFcReset.addEventListener('click', function () {
+				var nextTheme = Object.assign({}, CURRENT_THEME, { followColor: '' });
+				applyTheme(nextTheme);
+				saveTheme(CURRENT_THEME);
+				syncKfolFollowFcUI();
+			});
+		}
 
 		mask.querySelector('#kfc-kfol-close').addEventListener('click', function () { mask.remove(); });
 		mask.addEventListener('click', function (e) { if (e.target === mask) mask.remove(); });

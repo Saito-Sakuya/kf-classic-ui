@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         KF 绯月论坛经典旧版界面（融合 KFOnline 助手）
 // @namespace    https://bbs.kfpromax.com/
-// @version      2.2.11
+// @version      2.2.12
 // @description  还原绯月论坛电脑版与手机版经典旧版界面，支持自定义背景（兼容护眼扩展）与小游戏自动折叠；融合 KFOnline 助手常用功能，可在油猴菜单一键开关避让原版插件。
 // @author       Saito-Sakuya
 // @license      MIT
@@ -141,6 +141,7 @@
 		navBarAlwaysTop: true,         // 顶部导航栏滚动吸顶
 		fastNavMenu: true,             // 顶部快捷导航菜单（含神秘奖励/咕咕镇/迎新档案等）
 		autoDailyBonus: false,         // 自动领取每日神秘奖励（每天一次，默认关闭可手动开启）
+		batchOpenBox: true,            // 争夺奖励「我的物品」盒子批量打开
 		homeFastGotoEnd: true,         // 首页帖子旁显示直达末页链接
 		highlightNewPost: true,        // 版块页高亮今日新帖时间
 		fastGotoThreadPage: true,      // 版块页长帖显示快捷页码链接
@@ -2030,10 +2031,13 @@ a.k_msg_tab:hover { color: #ff8f45; background: #EEEEFF; text-decoration: none; 
 .katt_row .abtn, .katt_row a.abtn { display: inline-block; padding: 1px 8px; border: 1px solid #CCCCFF; color: #0000CC; background: #FFFFFF; font-size: 12px; }
 
 /* 登录/注册页 */
-.kf_auth_row { display: grid; grid-template-columns: 300px minmax(0, 1fr); align-items: stretch; gap: 8px; }
-.kf_auth_row > .kf_ils { grid-column: 1; float: none; width: 300px; }
-.kf_auth_row > .dcol:not(.kf_ils) { grid-column: 2; width: auto !important; }
-.kf_auth_box { width: 100%; padding: 14px 12px 18px; }
+html .drow.kf_auth_row,
+.kf_auth_row { display: grid !important; grid-template-columns: 300px minmax(0, 1fr) !important; align-items: start !important; gap: 8px !important; }
+html .drow.kf_auth_row > .kf_ils,
+.kf_auth_row > .kf_ils { grid-column: 1 !important; grid-row: 1 !important; float: none !important; width: 300px !important; }
+html .drow.kf_auth_row > .dcol:not(.kf_ils),
+.kf_auth_row > .dcol:not(.kf_ils) { grid-column: 2 !important; grid-row: 1 !important; float: none !important; width: auto !important; }
+.kf_auth_box { width: 100%; padding: 14px 12px 18px; box-sizing: border-box; }
 .kf_auth_box tr:first-child td { border-bottom: 1px solid #CCCCFF; }
 .kf_auth_box td.kf_auth_title:first-child { padding: 6px 0; line-height: 32px; font-size: 20px; font-weight: bold; color: #3399FF; }
 .kf_auth_box td.kf_auth_title::before { display: none; }
@@ -2483,6 +2487,95 @@ html body .thread1 tr.kfc-kfol-follow td:nth-child(3) a {
 	font-size: 12px;
 	line-height: 18px;
 	box-shadow: 2px 2px 6px rgba(0, 0, 0, 0.2);
+}
+/* 争夺奖励「我的物品」盒子批量打开 */
+.kfc-box-sep {
+	color: #AAAAAA;
+	margin: 0 3px;
+	user-select: none;
+}
+.kfc-box-act {
+	color: #0000CC !important;
+	cursor: pointer;
+	text-decoration: none;
+}
+.kfc-box-act:hover {
+	color: #ff8f45 !important;
+	text-decoration: underline;
+}
+.kfc-box-act.kfc-box-all {
+	color: #D95B00 !important;
+	font-weight: bold;
+}
+.kfc-box-act.kfc-disabled {
+	opacity: 0.45;
+	pointer-events: none;
+	cursor: not-allowed;
+}
+.kfc-mybp-bar {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px;
+	padding: 6px 10px;
+	background: #F6F6FF;
+	border-bottom: 1px dashed #CCCCFF;
+	font-size: 12px;
+	line-height: 20px;
+	text-align: left;
+}
+.kfc-mybp-bar label {
+	color: #333333;
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+}
+.kfc-mybp-bar input[type="number"] {
+	width: 58px;
+	height: 22px;
+	padding: 0 4px;
+	border: 1px solid #9191FF;
+	background: #FFFFFF;
+	color: #151515;
+	font-size: 12px;
+	box-sizing: border-box;
+}
+.kfc-mybp-status {
+	flex: 1;
+	min-width: 160px;
+	color: #336699;
+}
+.kfc-mybp-sum {
+	margin: 4px 0 6px;
+	padding: 5px 8px;
+	background: #FFFBF4;
+	border: 1px solid #DDDDF5;
+	color: #222222;
+	font-size: 12px;
+	line-height: 19px;
+	text-align: left;
+}
+.kfc-mybp-log {
+	max-height: 190px;
+	overflow-y: auto;
+	padding: 4px 8px;
+	background: #FFFFFF;
+	border: 1px solid #E5E5F5;
+	color: #333333;
+	font-size: 12px;
+	line-height: 19px;
+	text-align: left;
+}
+.kfc-mybp-log-line {
+	padding: 1px 0;
+	border-bottom: 1px dotted #ECECF8;
+}
+.kfc-mybp-log-line:last-child {
+	border-bottom: none;
+}
+.kfc-mybp-log-line.kfc-err {
+	color: #CC3300;
+	font-weight: bold;
 }
 /* 经典风格 KFOnline 助手设置弹窗 */
 .kfc-kfol-mask {
@@ -4361,7 +4454,18 @@ html body .k_tl_row.kfc-kfol-follow {
 					'}' +
 					'blockquote, .blockquote { background-color: #262A33 !important; border-color: #3E4554 !important; color: #C2C8D4 !important; }' +
 					'.kfc-preset-add { background-color: #262A33 !important; border-color: #4A5468 !important; color: #8AB4F8 !important; }' +
-					'.kfc-kfol-dlg-b fieldset { border-color: #3A4150 !important; }'
+					'.kfc-kfol-dlg-b fieldset { border-color: #3A4150 !important; }' +
+					'.kf_fw_ig1, .kf_fw_ig4, .kf_fw_ig1 td, .kf_fw_ig4 td, .kf_fw_ig_title2, #boxtext { background-color: #20232A !important; border-color: #343A46 !important; color: #DCE0E7 !important; }' +
+					'.kf_fw_ig_title1 { background-color: #2B3350 !important; color: #E2E8F8 !important; }' +
+					'.kf_fw_ig_title2 a, .kf_fw_ig1 a:not(.kfc-box-all), .kf_fw_ig4 a { color: #7BB8FF !important; }' +
+					'.kf_fw_ig_title2 a[style*="ff0000"], .kf_fw_ig_title2 a[style*="FF0000"] { color: #FF7B7B !important; }' +
+					'.kf_fw_ig1 span[style*="0000CC"], .kf_fw_ig1 span[style*="0000cc"], .kf_fw_ig1 span[style*="0000FF"], .kf_fw_ig1 span[style*="0000ff"], .kf_fw_ig4 span[style*="0000FF"], .kf_fw_ig4 span[style*="0000ff"] { color: #7BB8FF !important; }' +
+					'.kfc-mybp-bar, .kfc-mybp-sum { background-color: #242834 !important; border-color: #3A4150 !important; color: #DCE0E7 !important; }' +
+					'.kfc-mybp-bar label, .kfc-mybp-status { color: #B8C4D8 !important; }' +
+					'.kfc-mybp-log { background-color: #1A1D24 !important; border-color: #343A46 !important; color: #DCE0E7 !important; }' +
+					'.kfc-mybp-log-line { border-bottom-color: #2C313E !important; }' +
+					'.kfc-box-act { color: #7BB8FF !important; }' +
+					'.kfc-box-act.kfc-box-all { color: #FFB366 !important; }'
 				);
 			}
 		} else if (customColor.toUpperCase() !== '#FFFBF4') {
@@ -5034,7 +5138,13 @@ html body .k_tl_row.kfc-kfol-follow {
 
 	function mountThemePanel(ils) {
 		if (!ils || ils.querySelector('#kfc-theme-box')) return;
-		if (location.pathname === '/login.php' || location.pathname === '/register.php') return;
+		if (
+			location.pathname === '/login.php' ||
+			location.pathname === '/register.php' ||
+			(ils.closest && ils.closest('.kf_auth_row')) ||
+			ils.querySelector('a.rightbox1[href="login.php"], a.rightbox1[href="register.php"]') ||
+			document.querySelector('.kf_auth_row, form[name="login"], form[action*="login.php"], form[action*="register.php"]')
+		) return;
 
 		var box = document.createElement('div');
 		box.id = 'kfc-theme-box';
@@ -5755,6 +5865,7 @@ html body .k_tl_row.kfc-kfol-follow {
 						'<label class="kfc-kfol-opt"><input type="checkbox" data-k="navBarAlwaysTop"> 顶部导航栏滚动吸顶</label>' +
 						'<label class="kfc-kfol-opt"><input type="checkbox" data-k="fastNavMenu"> 顶部添加「快捷导航」菜单</label>' +
 						'<label class="kfc-kfol-opt"><input type="checkbox" data-k="autoDailyBonus"> 自动领取每日神秘奖励（每日一次）</label>' +
+						'<label class="kfc-kfol-opt"><input type="checkbox" data-k="batchOpenBox"> 争夺奖励「我的物品」盒子批量打开</label>' +
 						'<label class="kfc-kfol-opt"><input type="checkbox" data-k="turnPageViaKeyboard"> 左右方向键快捷翻页</label>' +
 						'<div style="margin-top:4px;"><button type="button" class="kfc-mini-btn kfc-primary" id="kfc-kfol-bonus-now">立即检测并领取今日神秘奖励</button></div>' +
 					'</fieldset>' +
@@ -7258,6 +7369,364 @@ html body .k_tl_row.kfc-kfol-follow {
 		if (KFOL_CFG.autoDailyBonus && user.loggedIn && (path === '/' || path === '/index.php')) {
 			runDailyBonus(false);
 		}
+
+		// 11. 争夺奖励「我的物品」盒子批量打开（kf_fw_ig_mybp.php）
+		if (KFOL_CFG.batchOpenBox && path === '/kf_fw_ig_mybp.php') {
+			initMyBpBatchOpen();
+		}
+	}
+
+	function extractMyBpSafeId() {
+		var scripts = document.scripts || [];
+		for (var i = 0; i < scripts.length; i++) {
+			var txt = scripts[i].textContent || '';
+			if (!txt) continue;
+			var m1 = txt.match(/kf_fw_ig_mybpdt\.php[\s\S]{0,240}?safeid=([a-zA-Z0-9]+)/);
+			if (m1) return m1[1];
+		}
+		for (var j = 0; j < scripts.length; j++) {
+			var txt2 = scripts[j].textContent || '';
+			var m2 = txt2.match(/safeid=([a-zA-Z0-9]+)/);
+			if (m2) return m2[1];
+		}
+		var safeLink = document.querySelector('a[href*="safeid="]');
+		if (safeLink) {
+			var m3 = (safeLink.getAttribute('href') || '').match(/[?&]safeid=([a-zA-Z0-9]+)/);
+			if (m3) return m3[1];
+		}
+		return '';
+	}
+
+	function parsePlainText(htmlStr) {
+		try {
+			var doc = new DOMParser().parseFromString(String(htmlStr || ''), 'text/html');
+			return ((doc.body && doc.body.textContent) || '').replace(/\s+/g, ' ').trim();
+		} catch (e) {
+			return String(htmlStr || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+		}
+	}
+
+	function initMyBpBatchOpen() {
+		var dkhzLinks = document.querySelectorAll('a[onclick*="dkhz("]');
+		if (!dkhzLinks || !dkhzLinks.length) return;
+		var boxTable = dkhzLinks[0].closest('table');
+		if (!boxTable || boxTable.dataset.kfcBatchInit === '1') return;
+		boxTable.dataset.kfcBatchInit = '1';
+
+		var boxTextEl = document.getElementById('boxtext');
+		var entries = {};
+		var actButtons = [];
+
+		dkhzLinks.forEach(function (link) {
+			var oc = link.getAttribute('onclick') || '';
+			var m = oc.match(/dkhz\(\s*['"]?(\d+)['"]?\s*\)/);
+			if (!m) return;
+			var hzlv = m[1];
+			var td = link.closest('td');
+			if (!td || !td.parentElement) return;
+			var actionRow = td.parentElement;
+			var countRow = actionRow.previousElementSibling;
+			var countCell = (countRow && countRow.cells) ? countRow.cells[td.cellIndex] : null;
+			var countSpan = null;
+			var label = '盒子#' + hzlv;
+			if (countCell) {
+				var spans = countCell.querySelectorAll('span');
+				if (spans.length >= 1 && spans[0].textContent.trim()) {
+					label = spans[0].textContent.trim() + '盒子';
+				}
+				for (var s = 0; s < spans.length; s++) {
+					if (/^\s*\d+\s*$/.test(spans[s].textContent || '')) {
+						countSpan = spans[s];
+						break;
+					}
+				}
+			}
+
+			var entry = { id: hzlv, label: label, countCell: countCell, countSpan: countSpan, td: td };
+			entries[hzlv] = entry;
+
+			var sep1 = document.createElement('span');
+			sep1.className = 'kfc-box-sep';
+			sep1.textContent = '|';
+
+			var customBtn = document.createElement('a');
+			customBtn.href = 'javascript:;';
+			customBtn.className = 'kfc-box-act';
+			customBtn.dataset.kfcBoxId = hzlv;
+			customBtn.dataset.kfcBoxMode = 'custom';
+			customBtn.textContent = '批量';
+			customBtn.title = '按下方「批量数量」连续打开' + label;
+
+			var sep2 = document.createElement('span');
+			sep2.className = 'kfc-box-sep';
+			sep2.textContent = '|';
+
+			var allBtn = document.createElement('a');
+			allBtn.href = 'javascript:;';
+			allBtn.className = 'kfc-box-act kfc-box-all';
+			allBtn.dataset.kfcBoxId = hzlv;
+			allBtn.dataset.kfcBoxMode = 'all';
+			allBtn.textContent = '全开';
+			allBtn.title = '依次打开当前全部' + label;
+
+			td.appendChild(sep1);
+			td.appendChild(customBtn);
+			td.appendChild(sep2);
+			td.appendChild(allBtn);
+			actButtons.push(customBtn, allBtn);
+		});
+
+		if (!actButtons.length) return;
+
+		// 在 #boxtext 所在行之前插入批量开盒控制栏
+		var barRow = document.createElement('tr');
+		barRow.id = 'kfc-mybp-bar-row';
+		var barTd = document.createElement('td');
+		barTd.colSpan = 5;
+		barTd.style.padding = '0';
+		barTd.innerHTML =
+			'<div class="kfc-mybp-bar" id="kfc-mybp-bar">' +
+				'<label>批量数量 <input type="number" id="kfc-mybp-qty" min="1" max="999" value="10"></label>' +
+				'<label>间隔 <select id="kfc-mybp-delay">' +
+					'<option value="500" selected>0.5秒（推荐）</option>' +
+					'<option value="300">0.3秒</option>' +
+					'<option value="1000">1秒</option>' +
+				'</select></label>' +
+				'<span class="kfc-mybp-status" id="kfc-mybp-status">就绪：点击上方「批量」按设定数量开盒，「全开」打开该类全部</span>' +
+				'<button type="button" class="kfc-mini-btn" id="kfc-mybp-stop" disabled>停止</button>' +
+				'<button type="button" class="kfc-mini-btn kfc-primary" id="kfc-mybp-reload" style="display:none;">刷新背包</button>' +
+			'</div>';
+		barRow.appendChild(barTd);
+
+		var boxTextRow = boxTextEl ? boxTextEl.closest('tr') : null;
+		if (boxTextRow && boxTextRow.parentNode) {
+			boxTextRow.parentNode.insertBefore(barRow, boxTextRow);
+		} else {
+			var tbody = boxTable.tBodies[0] || boxTable;
+			tbody.appendChild(barRow);
+		}
+
+		var qtyInput = barRow.querySelector('#kfc-mybp-qty');
+		var delaySelect = barRow.querySelector('#kfc-mybp-delay');
+		var statusEl = barRow.querySelector('#kfc-mybp-status');
+		var stopBtn = barRow.querySelector('#kfc-mybp-stop');
+		var reloadBtn = barRow.querySelector('#kfc-mybp-reload');
+
+		var isRunning = false;
+		var stopRequested = false;
+		var stopRe = /(盒子不足|没有.*盒子|不足，请刷新|安全验证|safeid|请先登录|还未登录|无权|背包已满|超过上限|已达上限|操作过于频繁|请求错误|参数错误|打开失败)/i;
+
+		function getEntryCount(entry) {
+			if (entry.countSpan) {
+				var n = parseInt((entry.countSpan.textContent || '').trim(), 10);
+				if (!isNaN(n)) return n;
+			}
+			if (entry.countCell) {
+				var m = (entry.countCell.textContent || '').match(/\[\s*(\d+)\s*个\s*\]/);
+				if (m) return parseInt(m[1], 10);
+			}
+			return 0;
+		}
+
+		function setEntryCount(entry, n) {
+			var safeN = Math.max(0, n);
+			if (entry.countSpan) {
+				entry.countSpan.textContent = String(safeN);
+			}
+		}
+
+		function setButtonsDisabled(disabled) {
+			actButtons.forEach(function (btn) {
+				if (disabled) btn.classList.add('kfc-disabled');
+				else btn.classList.remove('kfc-disabled');
+			});
+			dkhzLinks.forEach(function (lnk) {
+				if (disabled) lnk.classList.add('kfc-disabled');
+				else lnk.classList.remove('kfc-disabled');
+			});
+			qtyInput.disabled = disabled;
+			delaySelect.disabled = disabled;
+			stopBtn.disabled = !disabled;
+		}
+
+		function ensureResultUI() {
+			if (!boxTextEl) return { sumEl: null, logEl: null };
+			boxTextEl.innerHTML = '';
+			var sumEl = document.createElement('div');
+			sumEl.className = 'kfc-mybp-sum';
+			var logEl = document.createElement('div');
+			logEl.className = 'kfc-mybp-log';
+			boxTextEl.appendChild(sumEl);
+			boxTextEl.appendChild(logEl);
+			return { sumEl: sumEl, logEl: logEl };
+		}
+
+		function appendLog(logEl, text, isErr) {
+			if (!logEl) return;
+			var line = document.createElement('div');
+			line.className = 'kfc-mybp-log-line' + (isErr ? ' kfc-err' : '');
+			line.textContent = text;
+			logEl.appendChild(line);
+			logEl.scrollTop = logEl.scrollHeight;
+		}
+
+		function runBatch(hzlv, mode) {
+			if (isRunning) {
+				showToast('正在批量开盒中，请等待完成或先点击「停止」。');
+				return;
+			}
+			var entry = entries[hzlv];
+			if (!entry) return;
+
+			var safeid = extractMyBpSafeId();
+			if (!safeid) {
+				statusEl.textContent = '未检测到页面 safeid，无法发送开盒请求，请刷新页面重试。';
+				showToast('未检测到 safeid，请刷新页面后重试。');
+				return;
+			}
+
+			var curCount = getEntryCount(entry);
+			if (curCount <= 0) {
+				statusEl.textContent = '当前没有可打开的【' + entry.label + '】。';
+				if (boxTextEl) boxTextEl.textContent = '当前没有可打开的【' + entry.label + '】（剩余 0 个）。';
+				return;
+			}
+
+			var target = curCount;
+			if (mode === 'custom') {
+				var reqQty = parseInt(qtyInput.value, 10);
+				if (isNaN(reqQty) || reqQty <= 0) {
+					statusEl.textContent = '请输入有效的批量数量（≥ 1）。';
+					qtyInput.focus();
+					return;
+				}
+				target = Math.min(reqQty, curCount);
+			}
+
+			var delayMs = Math.max(150, parseInt(delaySelect.value, 10) || 500);
+			isRunning = true;
+			stopRequested = false;
+			setButtonsDisabled(true);
+			reloadBtn.style.display = 'none';
+
+			var ui = ensureResultUI();
+			var opened = 0;
+			var stopReason = '';
+			var rewardMap = {};
+
+			function updateSummary(done) {
+				var left = getEntryCount(entry);
+				var parts = [];
+				Object.keys(rewardMap).forEach(function (k) {
+					parts.push(k + ' ×' + rewardMap[k]);
+				});
+				var head = (done ? '批量开盒结束：' : '正在批量开盒：') +
+					'【' + entry.label + '】成功 ' + opened + ' / ' + target + ' 个（剩余 ' + left + ' 个）';
+				if (stopReason) head += ' — ' + stopReason;
+				if (ui.sumEl) {
+					ui.sumEl.textContent = head + (parts.length ? '｜汇总：' + parts.join('，') : '');
+				}
+				statusEl.textContent = head;
+			}
+
+			function recordReward(plain) {
+				var kfbMatch = plain.match(/(\d+)\s*KFB/i);
+				if (kfbMatch) {
+					rewardMap['KFB'] = (rewardMap['KFB'] || 0) + parseInt(kfbMatch[1], 10);
+				}
+				var expMatch = plain.match(/(\d+)\s*(?:点)?(?:神秘)?经验/);
+				if (expMatch) {
+					rewardMap['经验'] = (rewardMap['经验'] || 0) + parseInt(expMatch[1], 10);
+				}
+			}
+
+			function finish() {
+				isRunning = false;
+				setButtonsDisabled(false);
+				if (opened > 0) reloadBtn.style.display = 'inline-block';
+				updateSummary(true);
+			}
+
+			function step(index) {
+				if (stopRequested) {
+					stopReason = '已手动停止';
+					finish();
+					return;
+				}
+				if (index >= target) {
+					stopReason = '全部完成';
+					finish();
+					return;
+				}
+				updateSummary(false);
+
+				fetch(location.origin + '/kf_fw_ig_mybpdt.php', {
+					method: 'POST',
+					credentials: 'same-origin',
+					headers: {
+						'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+						'X-Requested-With': 'XMLHttpRequest'
+					},
+					body: 'do=3&id=' + encodeURIComponent(hzlv) + '&safeid=' + encodeURIComponent(safeid)
+				})
+					.then(function (res) {
+						if (!res.ok) throw new Error('HTTP ' + res.status);
+						return res.text();
+					})
+					.then(function (raw) {
+						var plain = parsePlainText(raw);
+						if (!plain) {
+							stopReason = '服务器返回为空，已自动中止';
+							appendLog(ui.logEl, '#' + (index + 1) + ' [中止] 服务器返回为空', true);
+							finish();
+							return;
+						}
+						if (stopRe.test(plain)) {
+							stopReason = '触发中止条件：' + plain;
+							appendLog(ui.logEl, '#' + (index + 1) + ' [中止] ' + plain, true);
+							finish();
+							return;
+						}
+						opened += 1;
+						setEntryCount(entry, getEntryCount(entry) - 1);
+						recordReward(plain);
+						appendLog(ui.logEl, '#' + opened + ' ' + plain, false);
+						updateSummary(false);
+
+						if (opened >= target || stopRequested) {
+							stopReason = stopRequested ? '已手动停止' : '全部完成';
+							finish();
+						} else {
+							setTimeout(function () { step(index + 1); }, delayMs);
+						}
+					})
+					.catch(function (err) {
+						stopReason = '请求异常：' + (err && err.message ? err.message : '网络错误');
+						appendLog(ui.logEl, '#' + (index + 1) + ' [错误] ' + stopReason, true);
+						finish();
+					});
+			}
+
+			step(0);
+		}
+
+		actButtons.forEach(function (btn) {
+			btn.addEventListener('click', function (e) {
+				e.preventDefault();
+				runBatch(btn.dataset.kfcBoxId, btn.dataset.kfcBoxMode);
+			});
+		});
+
+		stopBtn.addEventListener('click', function () {
+			if (!isRunning) return;
+			stopRequested = true;
+			stopBtn.disabled = true;
+			statusEl.textContent = '正在停止，等待当前请求返回…';
+		});
+
+		reloadBtn.addEventListener('click', function () {
+			location.reload();
+		});
 	}
 
 	/* =========================================================================
@@ -7290,7 +7759,9 @@ html body .k_tl_row.kfc-kfol-follow {
 					node.id === 'kfc-m-goto' ||
 					node.id === 'kfc-m-bg-entry' ||
 					node.id === 'kfc-m-cfg-entry' ||
-					(node.classList && (node.classList.contains('kfc-kfol-end') || node.classList.contains('kfc-kfol-tpages') || node.classList.contains('kfc-kfol-follow-tag') || node.classList.contains('kfc-m-emoji-box') || node.classList.contains('kfc-zd-op') || node.classList.contains('kfc-prf-act')))
+					node.id === 'kfc-mybp-bar-row' ||
+					node.id === 'kfc-mybp-bar' ||
+					(node.classList && (node.classList.contains('kfc-kfol-end') || node.classList.contains('kfc-kfol-tpages') || node.classList.contains('kfc-kfol-follow-tag') || node.classList.contains('kfc-m-emoji-box') || node.classList.contains('kfc-zd-op') || node.classList.contains('kfc-prf-act') || node.classList.contains('kfc-box-act') || node.classList.contains('kfc-box-sep') || node.classList.contains('kfc-mybp-sum') || node.classList.contains('kfc-mybp-log')))
 				) continue;
 				cleanBeautifyEffects(node);
 			}

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         KF 绯月论坛经典旧版界面（融合 KFOnline 助手）
 // @namespace    https://bbs.kfpromax.com/
-// @version      2.2.10
+// @version      2.2.11
 // @description  还原绯月论坛电脑版与手机版经典旧版界面，支持自定义背景（兼容护眼扩展）与小游戏自动折叠；融合 KFOnline 助手常用功能，可在油猴菜单一键开关避让原版插件。
 // @author       Saito-Sakuya
 // @license      MIT
@@ -4390,7 +4390,7 @@ html body .k_tl_row.kfc-kfol-follow {
 			var pAlpha = Math.max(40, Math.min(100, Number(theme.panelOpacity != null ? theme.panelOpacity : 96))) / 100;
 			var postAlpha = Math.max(40, Math.min(100, Number(theme.postOpacity != null ? theme.postOpacity : 96))) / 100;
 			var mainBg = 'rgba(255, 251, 244, ' + pAlpha.toFixed(2) + ')';
-			var readAllDivAlpha = Math.max(0.30, postAlpha - 0.10);
+			var readAllDivAlpha = Math.max(0.35, postAlpha - 0.05);
 			var readMainBg = 'rgba(255, 251, 244, ' + readAllDivAlpha.toFixed(2) + ')';
 			var postWhiteBg = 'rgba(255, 255, 255, ' + postAlpha.toFixed(2) + ')';
 			var postCreamBg = 'rgba(255, 251, 244, ' + postAlpha.toFixed(2) + ')';
@@ -4446,8 +4446,7 @@ html body .k_tl_row.kfc-kfol-follow {
 					'html body .kf_idx .indexlbtc:not(.kfc-kfol-follow) a:not(.kfc-kfol-end),' +
 					'html body .indexlbtc:not(.kfc-kfol-follow) a:not(.kfc-kfol-end),' +
 					'html body .kf_idx .indexlbtit2 a,' +
-					'html body .indexlbtit2 a,' +
-					'html #alldiv:has(.kf_idx) .kf_ils .rightboxa a {' +
+					'html body .indexlbtit2 a {' +
 						'color: ' + homeFc + ' !important;' +
 					'}'
 				);

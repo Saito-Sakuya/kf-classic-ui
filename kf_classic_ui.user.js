@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         KF 绯月论坛经典旧版界面（融合 KFOnline 助手）
 // @namespace    https://bbs.kfpromax.com/
-// @version      2.2.14
+// @version      2.2.15
 // @description  还原绯月论坛电脑版与手机版经典旧版界面，支持自定义背景（兼容护眼扩展）与小游戏自动折叠；融合 KFOnline 助手常用功能，可在油猴菜单一键开关避让原版插件。
 // @author       Saito-Sakuya
 // @license      MIT
@@ -304,10 +304,10 @@ html .topmenuo {
 }
 html .topmenuo3 {
 	float: left !important;
-	border-right: 1px #EEEEEE solid !important;
+	border-right: none !important;
 }
 html .topmenuo1 > li.topmenuo3:first-child {
-	border-right: 1px #EEEEEE solid !important;
+	border-right: none !important;
 }
 html .topmenuo1 > li.topmenuo3:first-child > a,
 html .topmenuo3 a {
@@ -624,13 +624,13 @@ html body .indexlbtc {
 	box-shadow: none !important;
 }
 
-/* 6.1 原版神秘等级/系数块：整块 #8899FF (.k_ale_blue) 白字居中，无白底卡片/无圆角徽章/无底栏箭头 */
+/* 6.1 原版神秘等级/系数块：整块 #8899FF (.k_ale_blue)，上行左对齐「数字 神秘[?]」+ 细白横线 + 下行右对齐「数字 系数（排行 ...）」 */
 .ind_smcard {
 	background: #8899FF !important;
 	border: none !important;
 	border-radius: 0 !important;
-	padding: 10px 8px !important;
-	text-align: center !important;
+	padding: 8px 12px 7px !important;
+	text-align: left !important;
 	color: #FFFFFF !important;
 	cursor: pointer !important;
 	position: relative !important;
@@ -642,119 +642,130 @@ html body .indexlbtc {
 	display: block !important;
 	padding: 0 !important;
 	background: transparent !important;
-	text-align: center !important;
+	text-align: left !important;
 }
 .ind_sm_badge {
 	display: block !important;
 	width: auto !important;
 	height: auto !important;
-	line-height: 44px !important;
-	padding: 0 !important;
-	margin: 0 auto !important;
+	line-height: 36px !important;
+	padding: 0 0 6px !important;
+	margin: 0 !important;
 	border-radius: 0 !important;
 	border: none !important;
+	border-bottom: 1px solid rgba(255, 255, 255, 0.85) !important;
 	background: transparent !important;
 	box-shadow: none !important;
 	font-size: 32px !important;
 	font-weight: bolder !important;
 	color: #FFFFFF !important;
-	text-align: center !important;
+	text-align: left !important;
 }
 .ind_sm_badge::before {
-	content: "神秘 ";
-	font-size: 14px;
-	font-weight: bold;
-	vertical-align: 4px;
+	content: none !important;
 }
 .ind_sm_badge::after {
-	content: " 级";
-	font-size: 14px;
-	font-weight: bold;
-	vertical-align: 4px;
+	content: " 神秘[?]";
+	font-size: 12px;
+	font-weight: normal;
+	color: #FFFFFF;
+	margin-left: 2px;
+	vertical-align: 2px;
 }
 .ind_sm_right {
 	display: flex !important;
 	flex-direction: row !important;
 	align-items: baseline !important;
-	justify-content: center !important;
+	justify-content: flex-end !important;
 	flex-wrap: wrap !important;
-	gap: 8px !important;
-	margin: 2px 0 0 !important;
+	gap: 3px !important;
+	margin: 0 !important;
+	padding-top: 6px !important;
 }
 .ind_sm_num {
-	font-size: 18px !important;
+	font-size: 24px !important;
 	font-weight: bolder !important;
 	color: #FFFFFF !important;
-	line-height: 24px !important;
+	line-height: 28px !important;
 }
 .ind_sm_num::before {
-	content: "系数 ";
-	font-size: 12px;
-	font-weight: normal;
+	content: none !important;
 }
 .ind_sm_num small {
-	display: none !important;
+	display: inline !important;
+	font-size: 12px !important;
+	font-weight: normal !important;
+	color: #FFFFFF !important;
+	margin-left: 3px !important;
 }
 .ind_sm_rank {
 	font-size: 12px !important;
-	color: #EEF2FF !important;
+	color: #FFFFFF !important;
 	margin-top: 0 !important;
 	line-height: 24px !important;
 }
+.ind_sm_rank::before {
+	content: "（";
+}
+.ind_sm_rank::after {
+	content: "）";
+}
 .ind_sm_rank .k_f24 {
-	font-size: 16px !important;
+	font-size: 14px !important;
 	color: #FFFFFF !important;
 	font-weight: bolder !important;
 }
 .ind_sm_foot {
+	position: absolute !important;
+	inset: 0 !important;
 	display: block !important;
-	margin-top: 6px !important;
-	padding: 4px 0 0 !important;
-	text-align: center !important;
-	font-size: 12px !important;
-	color: #FFFFFF !important;
+	margin: 0 !important;
+	padding: 0 !important;
+	font-size: 0 !important;
+	color: transparent !important;
 	background: transparent !important;
-	border-top: 1px dashed rgba(255, 255, 255, 0.45) !important;
+	border: none !important;
+	opacity: 0 !important;
 	text-decoration: none !important;
 	transition: none !important;
 }
 .ind_sm_foot:hover {
 	background: transparent !important;
-	color: #FFFFCC !important;
-	text-decoration: underline !important;
 }
 .ind_sm_foot i {
 	display: none !important;
 }
 
-/* 6.2 原版 KFB / 贡献 与 自助评分：合并为统一纯白底直角块 */
+/* 6.2 原版 KFB / 贡献 与 自助评分 / 物品争夺：#CCCCCC 5px 粗灰外框 + #F2F2F2 柔和灰底按钮 */
 html .ind_ops {
-	padding: 0 !important;
+	padding: 5px !important;
 	margin-bottom: 10px !important;
-	background: #FFFFFF;
-	border: 1px solid #CCCCCC !important;
+	background: #CCCCCC !important;
+	border: none !important;
 	border-radius: 0 !important;
 }
 html .ind_op {
 	display: block !important;
 	box-sizing: border-box !important;
 	width: 100% !important;
-	padding: 8px 10px !important;
+	padding: 7px 8px !important;
 	margin-bottom: 0 !important;
-	border: none !important;
+	border: 1px solid #DFDFDF !important;
 	border-radius: 0 !important;
-	background: #FFFFFF;
+	background: #F2F2F2 !important;
 	color: #353535 !important;
 	text-align: center !important;
 	text-decoration: none !important;
 	transition: none !important;
 }
 .ind_op + .ind_op {
-	border-top: 1px solid #EEEEEE !important;
+	margin-top: 4px !important;
+	border-top: 1px solid #DFDFDF !important;
 }
 .ind_op:hover {
 	color: #000000 !important;
-	background: #F5F5FF !important;
+	background: #FFFFFF !important;
+	border-color: #B8B8B8 !important;
 	text-decoration: none !important;
 }
 .ind_op_ico {
@@ -765,16 +776,26 @@ html .ind_op {
 	flex-direction: row !important;
 	align-items: baseline !important;
 	justify-content: center !important;
-	gap: 8px !important;
+	gap: 4px !important;
 	line-height: 20px !important;
 }
 .ind_op_tx b {
-	font-size: 14px !important;
+	font-size: 13px !important;
 	color: #353535 !important;
-	font-weight: bold !important;
+	font-weight: normal !important;
+}
+.ind_op[href*="kf_growup"] .ind_op_tx b,
+.ind_op[href*="kf_growup"] .ind_op_tx i {
+	color: #0000CC !important;
+	font-size: 13px !important;
+	font-weight: normal !important;
 }
 .ind_op:hover .ind_op_tx b {
 	color: #000000 !important;
+}
+.ind_op[href*="kf_growup"]:hover .ind_op_tx b,
+.ind_op[href*="kf_growup"]:hover .ind_op_tx i {
+	color: #ff8f45 !important;
 }
 .ind_op_tx i {
 	font-style: normal !important;
@@ -789,22 +810,22 @@ html .ind_op {
 /* KFB 与贡献之间用经典竖线分隔 */
 .ind_op[href*="kf_growup"] .ind_op_tx i::before {
 	content: "| ";
-	color: #CCCCCC;
-	margin-right: 4px;
+	color: #999999;
+	margin-right: 2px;
 }
 
-/* 6.3 原版每日进度（与下方小游戏合并为统一纯白底直角块，进度分与登录奖励下方底色为纯白） */
+/* 6.3 原版每日进度：#99CC33 5px 亮绿外框 + 统一 #EEFFEE 浅绿底，右对齐「进度分: N」与「登录奖励（进度分&搜索次数）」 */
 html .ind_prog {
-	padding: 8px 8px 6px !important;
-	border: 1px solid #CCCCCC !important;
+	padding: 5px !important;
+	border: none !important;
 	border-radius: 0 !important;
-	background: #FFFFFF;
+	background: #99CC33 !important;
 	margin-bottom: 10px !important;
 }
 .ind_prog:has(+ .k_g26) {
-	margin-bottom: 0 !important;
+	margin-bottom: 10px !important;
 	border-bottom: none !important;
-	padding-bottom: 6px !important;
+	padding-bottom: 5px !important;
 }
 .ind_prog_head {
 	display: none !important;
@@ -813,35 +834,40 @@ html .ind_prog {
 	display: block !important;
 	box-sizing: border-box !important;
 	width: 100% !important;
-	text-align: center !important;
-	padding: 8px 10px !important;
-	margin-bottom: 6px !important;
-	font-size: 14px !important;
+	text-align: right !important;
+	padding: 12px 12px 4px !important;
+	margin-bottom: 0 !important;
+	font-size: 18px !important;
 	font-weight: bold !important;
-	color: #009900 !important;
-	border: 2px solid #99CC00 !important;
+	color: #008800 !important;
+	border: none !important;
 	border-radius: 0 !important;
 	background: #EEFFEE !important;
 	text-decoration: none !important;
+	line-height: 28px !important;
 }
 .ind_prog_link b {
-	font-size: 24px !important;
+	font-size: 20px !important;
 	font-weight: bolder !important;
-	color: #009900 !important;
-	margin-left: 6px !important;
-	vertical-align: -1px;
+	color: #008800 !important;
+	margin-left: 0 !important;
+	vertical-align: baseline !important;
+}
+.ind_prog_link b::before {
+	content: ": ";
+	font-weight: bold;
 }
 .ind_prog_link:hover {
-	background: #FFFFFF;
-	border-color: #99CC00 !important;
-	color: #009900 !important;
+	background: #F6FFF6 !important;
+	color: #006600 !important;
 	text-decoration: none !important;
 }
 .ind_prog_warn {
-	margin: 0 0 6px !important;
-	padding: 6px 8px !important;
+	margin: 0 !important;
+	padding: 6px 10px !important;
 	background: #FFF5F5 !important;
-	border: 1px solid #FF9999 !important;
+	border: none !important;
+	border-top: 1px solid #FFCCCC !important;
 	border-radius: 0 !important;
 	color: #ff0000 !important;
 	font-size: 12px;
@@ -851,30 +877,22 @@ html .ind_prog {
 .ind_reward {
 	border: none !important;
 	border-radius: 0 !important;
-	padding: 6px 8px !important;
-	background: #99CC66 !important;
-	color: #FFFFFF !important;
-	text-align: center !important;
+	padding: 2px 12px 12px !important;
+	background: #EEFFEE !important;
+	color: #009900 !important;
+	text-align: right !important;
 }
 .ind_reward_item {
 	font-size: 12px !important;
-	color: #FFFFFF !important;
-	line-height: 1.8 !important;
+	color: #009900 !important;
+	line-height: 20px !important;
+	background: transparent !important;
 }
 .ind_reward_item span {
-	display: inline !important;
-	width: auto !important;
-	height: auto !important;
-	background: transparent !important;
-	color: #FFFFFF !important;
-	border: none !important;
-	border-radius: 0 !important;
-	font-size: 12px !important;
-	font-weight: bold !important;
-	margin-right: 4px !important;
+	display: none !important;
 }
-.ind_reward_item i { font-style: normal; color: #F2FFE6 !important; }
-.ind_reward_none { font-size: 12px; color: #F2FFE6 !important; padding: 2px 0; }
+.ind_reward_item i { font-style: normal; color: #009900 !important; }
+.ind_reward_none { font-size: 12px; color: #009900 !important; padding: 2px 0; }
 
 /* ==================== 7. 新版首页小游戏（#k_g26）：纯白底直角风格 + 与进度分区合并 + 默认自动折叠 ==================== */
 html .k_g26 {
@@ -1824,6 +1842,132 @@ html .kshs_body { background: #FFFBF4; border: 1px solid #CCCCFF !important; bor
 .k_prf_item span { flex: 0 0 92px; color: #999999; }
 .k_prf_item b { flex: 1 1 auto; color: #151515; font-weight: normal; word-break: break-all; }
 .k_prf_sign { font-size: 13px; color: #353535; line-height: 22px; background: #FFFFFF; border: 1px solid #DDDDFF; padding: 10px 14px; word-break: break-all; }
+/* 经典三栏用户资料页（1:1 还原「用户名 详细信息」原版布局） */
+html body .k_prf.kfc-classic-prf {
+	background: transparent !important;
+	border: none !important;
+	box-shadow: none !important;
+	padding: 8px 6px 14px !important;
+	margin: 0 auto 18px !important;
+}
+.kfc-classic-prf .kfc-prf-title {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px;
+	padding: 0 0 8px 2px;
+	margin: 0;
+	border-bottom: 1px solid #9191FF;
+	font-size: 18px;
+	font-weight: bold;
+	color: #3399FF;
+	line-height: 28px;
+}
+.kfc-classic-prf .kfc-prf-title .k_prf_name {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	font-size: 18px;
+	font-weight: bold;
+	color: #3399FF;
+}
+.kfc-classic-prf .kfc-prf-cols {
+	display: grid;
+	grid-template-columns: 186px 270px minmax(0, 1fr);
+	gap: 18px;
+	padding: 16px 6px 18px;
+	border-bottom: 1px solid #9191FF;
+	align-items: start;
+}
+.kfc-classic-prf .kfc-prf-col1 {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 10px;
+	padding-top: 8px;
+}
+.kfc-classic-prf .kfc-prf-avatar {
+	max-width: 150px;
+	max-height: 200px;
+	border: none;
+	background: transparent;
+}
+.kfc-classic-prf .kfc-prf-avatar img {
+	max-width: 150px;
+	max-height: 200px;
+	display: block;
+}
+.kfc-classic-prf .k_prf_ops {
+	width: 100%;
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 4px 6px;
+}
+.kfc-classic-prf .k_prf_btn {
+	display: inline-block;
+	width: auto;
+	height: auto;
+	line-height: 22px;
+	padding: 0 2px;
+	margin: 0;
+	font-size: 12px;
+	color: #0000CC;
+	background: transparent !important;
+	border: none !important;
+	cursor: pointer;
+	text-decoration: none;
+}
+.kfc-classic-prf .k_prf_btn::before { content: "["; }
+.kfc-classic-prf .k_prf_btn::after { content: "]"; }
+.kfc-classic-prf .k_prf_btn:hover {
+	color: #ff8f45 !important;
+	background: transparent !important;
+	text-decoration: underline;
+}
+.kfc-classic-prf .k_prf_btn.kfc-prf-blocked { color: #CC3333 !important; font-weight: bold; }
+.kfc-classic-prf .k_prf_btn.kfc-prf-followed { color: #2E7D32 !important; font-weight: bold; }
+.kfc-classic-prf .kfc-prf-col2 {
+	font-size: 13px;
+	line-height: 24px;
+	color: #333333;
+}
+.kfc-classic-prf .kfc-prf-row {
+	display: flex;
+	align-items: baseline;
+	gap: 4px;
+	white-space: nowrap;
+}
+.kfc-classic-prf .kfc-prf-row-k {
+	color: #333333;
+	flex: 0 0 auto;
+}
+.kfc-classic-prf .kfc-prf-row-v {
+	color: #151515;
+	word-break: break-all;
+	white-space: normal;
+}
+.kfc-classic-prf .kfc-prf-row-v.kfc-prf-red {
+	color: #FF3333;
+}
+.kfc-classic-prf .kfc-prf-col3 {
+	font-size: 13px;
+	line-height: 24px;
+	color: #333333;
+	min-width: 0;
+}
+.kfc-classic-prf .kfc-prf-sign-lbl {
+	color: #333333;
+	margin-bottom: 4px;
+}
+.kfc-classic-prf .k_prf_sign {
+	background: transparent !important;
+	border: none !important;
+	padding: 0 !important;
+	color: #333333;
+	line-height: 22px;
+	word-break: break-word;
+}
 
 /* 短消息页 message.php */
 .k_msg { width: 100%; margin: 0 auto 12px; }
@@ -4478,7 +4622,7 @@ html body .k_tl_row.kfc-kfol-follow {
 					'html body .k_rdhead_btns a, html body .k_rdreply, html body #read_tui, html body .k_g26_round,' +
 					'html body .kfc-g26-link, html body .kfc-g26-btn, .kfc-mini-btn, .kfc-kfol-goto button,' +
 					'.ped-draftbtn, input[type="submit"]:not(.ped_submit), input[type="button"],' +
-					'button:not(.kfc-preset-btn):not(.kfc-preset-del):not(.kfc-preset-add) {' +
+					'button:not(.kfc-preset-btn):not(.kfc-preset-del):not(.kfc-preset-add):not(.k_prf_btn) {' +
 						'background-color: #282D37 !important;' +
 						'border-color: #3E4554 !important;' +
 						'color: ' + darkTxt + ' !important;' +
@@ -4487,7 +4631,7 @@ html body .k_tl_row.kfc-kfol-follow {
 					'html body .pages a:hover, html body .k_rdfavor:hover, html body .k_rdreply:hover,' +
 					'html body .kfc-g26-link:hover, html body .kfc-g26-btn:hover, .kfc-mini-btn:hover,' +
 					'input[type="submit"]:not(.ped_submit):hover, input[type="button"]:hover,' +
-					'button:not(.kfc-preset-btn):not(.kfc-preset-del):not(.kfc-preset-add):hover {' +
+					'button:not(.kfc-preset-btn):not(.kfc-preset-del):not(.kfc-preset-add):not(.k_prf_btn):hover {' +
 						'background-color: #343B49 !important;' +
 						'color: #FFFFFF !important;' +
 					'}' +
@@ -4504,9 +4648,26 @@ html body .k_tl_row.kfc-kfol-follow {
 					'.ped-btn:hover { background-color: #2F3644 !important; border-color: #465066 !important; }' +
 					'.ped-btn img { filter: invert(0.86) hue-rotate(180deg) !important; }' +
 					'.ped_notice, .ped-draftbar { background-color: #2A2419 !important; border-color: #5E4A25 !important; color: #E8C57B !important; }' +
-					'html body .ind_prog_link { background-color: #1F2D22 !important; border-color: #467A46 !important; color: #A6E3A1 !important; }' +
+					'html body .ind_smcard { background-color: #34416E !important; }' +
+					'html body .ind_smcard:hover { background-color: #3D4C7F !important; }' +
+					'html body .ind_ops { background-color: #2E3440 !important; border: none !important; }' +
+					'html body .ind_op { background-color: #20232A !important; border-color: #343A46 !important; color: ' + darkTxt + ' !important; }' +
+					'html body .ind_op:hover { background-color: #2A2F3A !important; }' +
+					'html body .ind_op[href*="kf_growup"] .ind_op_tx b, html body .ind_op[href*="kf_growup"] .ind_op_tx i { color: #7BB8FF !important; }' +
+					'html body .ind_prog { background-color: #2F5A32 !important; border: none !important; }' +
+					'html body .ind_prog_link { background-color: #1C291F !important; border: none !important; color: #8CE884 !important; }' +
 					'html body .ind_prog_link b { color: #8CE884 !important; }' +
-					'html body .ind_reward_item { background-color: #2A452B !important; color: #D8F5D6 !important; }' +
+					'html body .ind_reward { background-color: #1C291F !important; color: #A6E3A1 !important; }' +
+					'html body .ind_reward_item, html body .ind_reward_item i { background-color: transparent !important; color: #A6E3A1 !important; }' +
+					'html body .k_prf.kfc-classic-prf { background-color: transparent !important; }' +
+					'html body .kfc-classic-prf .kfc-prf-title, html body .kfc-classic-prf .kfc-prf-cols { border-bottom-color: #3E4766 !important; }' +
+					'html body .kfc-classic-prf .kfc-prf-title, html body .kfc-classic-prf .kfc-prf-title .k_prf_name { color: #7BB8FF !important; }' +
+					'html body .kfc-classic-prf .k_prf_btn, html body .kfc-classic-prf button.k_prf_btn { color: #7BB8FF !important; background-color: transparent !important; border: none !important; }' +
+					'html body .kfc-classic-prf .k_prf_btn:hover, html body .kfc-classic-prf button.k_prf_btn:hover { background-color: transparent !important; color: #FFB366 !important; }' +
+					'html body .kfc-classic-prf .k_prf_btn.kfc-prf-blocked, html body .kfc-classic-prf button.k_prf_btn.kfc-prf-blocked { color: #FF7B7B !important; }' +
+					'html body .kfc-classic-prf .k_prf_btn.kfc-prf-followed, html body .kfc-classic-prf button.k_prf_btn.kfc-prf-followed { color: #8CE884 !important; }' +
+					'html body .kfc-classic-prf .kfc-prf-col2, html body .kfc-classic-prf .kfc-prf-row-k, html body .kfc-classic-prf .kfc-prf-row-v, html body .kfc-classic-prf .kfc-prf-col3, html body .kfc-classic-prf .kfc-prf-sign-lbl, html body .kfc-classic-prf .k_prf_sign { color: ' + darkTxt + ' !important; }' +
+					'html body .kfc-classic-prf .kfc-prf-row-v.kfc-prf-red { color: #FF7B7B !important; }' +
 					'html body #read_tui { color: #FF8888 !important; }' +
 					'html body .k_rdfloor .k_content font[color="black"], html body .k_rdfloor .k_content [style*="color:#000"], html body .k_rdfloor .k_content [style*="color: #000"],' +
 					'html body .k_rdfloor .k_content [style*="color:#111"], html body .k_rdfloor .k_content [style*="color:#222"], html body .k_rdfloor .k_content [style*="color:#333"],' +
@@ -7332,11 +7493,136 @@ html body .k_tl_row.kfc-kfol-follow {
 		return (clone.textContent || '').replace(/\s+/g, ' ').trim();
 	}
 
+	function restoreClassicProfile(card) {
+		if (isMobilePage || !card || card.dataset.kfcClassicPrf === '1') return;
+		var nameEl = card.querySelector('.k_prf_name');
+		var opsEl = card.querySelector('.k_prf_ops');
+		if (!nameEl || !opsEl) return;
+		card.dataset.kfcClassicPrf = '1';
+
+		var targetName = extractProfileUsername(nameEl);
+		var badgeEl = nameEl.querySelector('.k_prf_badge');
+		var badgeText = badgeEl ? badgeEl.textContent.trim() : '';
+		var metaEl = card.querySelector('.k_prf_meta');
+		var metaRaw = metaEl ? metaEl.textContent : '';
+		var banEl = card.querySelector('.k_prf_ban');
+		var avatarImg = card.querySelector('.k_prf_avatar img');
+		var signEl = card.querySelector('.k_prf_sign');
+
+		var uidVal = '';
+		var regVal = '';
+		var onlineVal = '';
+		var mUid = metaRaw.match(/数字序列[：:]\s*([^\s·]+)/);
+		if (mUid) uidVal = mUid[1].trim();
+		var mReg = metaRaw.match(/注册时间[：:]\s*([^\s·]+)/);
+		if (mReg) regVal = mReg[1].trim();
+		var mOn = metaRaw.match(/在线时间[：:]\s*([^·]+)/);
+		if (mOn) onlineVal = mOn[1].trim();
+
+		var gridMap = {};
+		var extraRows = [];
+		card.querySelectorAll('.k_prf_grid .k_prf_item').forEach(function (it) {
+			var kEl = it.querySelector('span');
+			var vEl = it.querySelector('b');
+			var k = kEl ? kEl.textContent.replace(/[：:]\s*$/, '').trim() : '';
+			var v = vEl ? vEl.textContent.trim() : '';
+			if (!k) return;
+			if (!gridMap[k]) gridMap[k] = v;
+			else extraRows.push([k, v]);
+		});
+
+		var orderedKeys = ['发帖数量', '神秘等级', '神秘系数', '论坛货币', '贡献数值'];
+		var rows = [];
+		if (targetName) rows.push(['用户名称', targetName, false]);
+		if (uidVal) rows.push(['数字序列', uidVal, false]);
+		if (badgeText) rows.push(['会员等级', badgeText, false]);
+		orderedKeys.forEach(function (k) {
+			if (gridMap[k] != null && gridMap[k] !== '') {
+				rows.push([k, gridMap[k], false]);
+				delete gridMap[k];
+			}
+		});
+		if (regVal) rows.push(['注册时间', regVal, true]);
+		if (onlineVal) rows.push(['在线时间', onlineVal, false]);
+		if (gridMap['日均发帖']) {
+			rows.push(['日均发帖', gridMap['日均发帖'], false]);
+			delete gridMap['日均发帖'];
+		}
+		Object.keys(gridMap).forEach(function (k) {
+			if (gridMap[k]) rows.push([k, gridMap[k], false]);
+		});
+		extraRows.forEach(function (pair) {
+			if (pair[1]) rows.push([pair[0], pair[1], false]);
+		});
+
+		// 清空并重排为经典三栏（保留原 nameEl / opsEl / signEl 节点供后续按钮挂载与兼容）
+		card.classList.add('kfc-classic-prf');
+		nameEl.textContent = targetName;
+		card.innerHTML = '';
+
+		var titleDiv = document.createElement('div');
+		titleDiv.className = 'kfc-prf-title';
+		titleDiv.appendChild(nameEl);
+		var subTit = document.createElement('span');
+		subTit.textContent = '详细信息';
+		titleDiv.appendChild(subTit);
+		card.appendChild(titleDiv);
+
+		var cols = document.createElement('div');
+		cols.className = 'kfc-prf-cols';
+
+		// 左栏：自定义头像（默认 none.gif 不占位）+ 经典方括号操作链接
+		var col1 = document.createElement('div');
+		col1.className = 'kfc-prf-col1';
+		if (avatarImg && avatarImg.getAttribute('src') && !/\/face\/none\.(?:gif|png|jpg)/i.test(avatarImg.getAttribute('src'))) {
+			var avWrap = document.createElement('div');
+			avWrap.className = 'kfc-prf-avatar';
+			avWrap.appendChild(avatarImg);
+			col1.appendChild(avWrap);
+		}
+		col1.appendChild(opsEl);
+		cols.appendChild(col1);
+
+		// 中栏：原版纯文本纵向信息列表
+		var col2 = document.createElement('div');
+		col2.className = 'kfc-prf-col2';
+		rows.forEach(function (r) {
+			var row = document.createElement('div');
+			row.className = 'kfc-prf-row';
+			var kSpan = document.createElement('span');
+			kSpan.className = 'kfc-prf-row-k';
+			kSpan.textContent = r[0] + ':';
+			var vSpan = document.createElement('span');
+			vSpan.className = 'kfc-prf-row-v' + (r[2] ? ' kfc-prf-red' : '');
+			vSpan.textContent = r[1];
+			row.appendChild(kSpan);
+			row.appendChild(vSpan);
+			col2.appendChild(row);
+		});
+		if (banEl) col2.appendChild(banEl);
+		cols.appendChild(col2);
+
+		// 右栏：个性签名
+		var col3 = document.createElement('div');
+		col3.className = 'kfc-prf-col3';
+		var signLbl = document.createElement('div');
+		signLbl.className = 'kfc-prf-sign-lbl';
+		signLbl.textContent = '个性签名:';
+		col3.appendChild(signLbl);
+		if (signEl) {
+			col3.appendChild(signEl);
+		}
+		cols.appendChild(col3);
+
+		card.appendChild(cols);
+	}
+
 	function mountProfileUserActions(user) {
 		if (!KFOL_ENABLED || location.pathname !== '/profile.php') return;
 		var isMob = isMobilePage;
 		var card = isMob ? document.querySelector('.k_prof') : document.querySelector('.k_prf');
 		if (!card || card.dataset.kfcPrfMounted === '1') return;
+		if (!isMob) restoreClassicProfile(card);
 
 		var nameEl = card.querySelector(isMob ? '.k_prof_name' : '.k_prf_name');
 		var opsEl = card.querySelector(isMob ? '.k_prof_acts' : '.k_prf_ops');
@@ -7379,15 +7665,15 @@ html body .k_tl_row.kfc-kfol-follow {
 			var followed = parseList(KFOL_CFG.followUsers).some(function (u) { return u.toLowerCase() === targetName.toLowerCase(); });
 			var curMemo = parseMemoMap(KFOL_CFG.userMemos)[targetName] || '';
 
-			blockBtn.textContent = blocked ? '取消屏蔽' : (isMob ? '屏蔽用户' : '屏蔽该用户');
+			blockBtn.textContent = blocked ? '取消屏蔽' : '屏蔽用户';
 			blockBtn.title = blocked ? '从 KFOnline 助手黑名单中移除该用户' : '加入 KFOnline 助手屏蔽黑名单（隐藏其主题与回帖）';
 			blockBtn.classList.toggle('kfc-prf-blocked', blocked);
 
-			followBtn.textContent = followed ? '取消关注' : (isMob ? '关注用户' : '关注该用户');
+			followBtn.textContent = followed ? '取消关注' : '关注用户';
 			followBtn.title = followed ? '取消关注高亮该用户' : '加入关注列表（首页、版块与帖子页均高亮显示）';
 			followBtn.classList.toggle('kfc-prf-followed', followed);
 
-			memoBtn.textContent = curMemo ? (isMob ? '改备注' : '修改备注') : (isMob ? '设备注' : '设置备注');
+			memoBtn.textContent = curMemo ? (isMob ? '改备注' : '修改备注') : (isMob ? '设备注' : '添加备注');
 			memoBtn.title = curMemo ? ('当前备注：' + curMemo + '（点击修改或清空）') : '为该用户设置本地备注（帖子页用户名旁显示）';
 
 			// 更新用户名旁的即时状态徽章
@@ -7443,8 +7729,8 @@ html body .k_tl_row.kfc-kfol-follow {
 			);
 		});
 
-		opsEl.appendChild(blockBtn);
 		opsEl.appendChild(followBtn);
+		opsEl.appendChild(blockBtn);
 		opsEl.appendChild(memoBtn);
 		syncState();
 	}
@@ -8224,6 +8510,10 @@ html body .k_tl_row.kfc-kfol-follow {
 			if (indOps) mountZhengduoEntry(indOps);
 			var ils = document.querySelector('.kf_ils');
 			if (ils) mountThemePanel(ils);
+			if (location.pathname === '/profile.php') {
+				var prfCard = document.querySelector('.k_prf');
+				if (prfCard) restoreClassicProfile(prfCard);
+			}
 		}
 		if (KFOL_ENABLED) initKFOnline();
 		syncDarkEditorIframes(CURRENT_THEME);

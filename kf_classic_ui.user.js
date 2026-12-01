@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         KF 绯月论坛经典旧版界面（融合 KFOnline 助手）
 // @namespace    https://bbs.kfpromax.com/
-// @version      2.2.13
+// @version      2.2.14
 // @description  还原绯月论坛电脑版与手机版经典旧版界面，支持自定义背景（兼容护眼扩展）与小游戏自动折叠；融合 KFOnline 助手常用功能，可在油猴菜单一键开关避让原版插件。
 // @author       Saito-Sakuya
 // @license      MIT
@@ -81,6 +81,9 @@
 		postOpacity: 96,           // 有背景图时帖子内楼层与回帖区不透明度 (40-100)
 		homeFontColor: '',         // 主页字体颜色（留空使用默认）
 		followColor: '',           // 关注高亮颜色（留空使用默认 #ff8f45）
+		darkImgBrightness: 85,     // 暗色模式下图片亮度 (40-100)
+		darkTextBrightness: 88,    // 暗色模式下文字亮度 (55-100)
+		darkImgHoverRestore: true, // 暗色模式下悬停图片恢复原亮度
 		allowExtBg: false          // 允许其它浏览器插件覆盖背景（如「保护眼睛」、Dark Reader 等）
 	};
 
@@ -4330,13 +4333,35 @@ html body .k_tl_row.kfc-kfol-follow {
 				'}'
 			);
 		} else if (isDark) {
+			var darkTxtPct = Math.max(50, Math.min(100, Number(theme.darkTextBrightness != null ? theme.darkTextBrightness : 88)));
+			var darkTb = darkTxtPct / 100;
+			var darkTxt = 'rgb(' + Math.round(242 * darkTb) + ', ' + Math.round(246 * darkTb) + ', ' + Math.round(252 * darkTb) + ')';
+			var darkSb = Math.max(0.46, Math.min(0.78, darkTb * 0.72));
+			var darkMuted = 'rgb(' + Math.round(218 * darkSb) + ', ' + Math.round(226 * darkSb) + ', ' + Math.round(240 * darkSb) + ')';
+			var darkImgPct = Math.max(40, Math.min(100, Number(theme.darkImgBrightness != null ? theme.darkImgBrightness : 85)));
+			var darkImgFilter = darkImgPct < 100 ? ('brightness(' + (darkImgPct / 100).toFixed(2) + ')') : 'none';
+			var darkImgHover = theme.darkImgHoverRestore !== false;
+			var darkImgSel =
+				'html body .k_rdfloor .k_content img:not([src*="/smile/"]):not([src*="smilies"]),' +
+				'html body .k_read_content img:not([src*="/smile/"]):not([src*="smilies"]),' +
+				'html body .tpc_content img:not([src*="/smile/"]):not([src*="smilies"]),' +
+				'html body .k_flooruser img, html body .k_read_user img, html body .k_prf_avatar img,' +
+				'html body #top80 img';
+			var darkImgCss = darkImgPct < 100
+				? (
+					darkImgSel + ' { filter: ' + darkImgFilter + ' !important; transition: filter 0.18s ease !important; }' +
+					(darkImgHover ? (darkImgSel.replace(/,/g, ':hover,') + ':hover { filter: brightness(1) !important; }') : '')
+				)
+				: '';
+
 			if (isMobilePage) {
 				css.push(
+					':root { color-scheme: dark; }' +
 					':root, html:root, html:root body, html #alldiv {' +
 						'background: #16181D !important;' +
 						'background-color: #16181D !important;' +
 						'background-image: none !important;' +
-						'color: #DCE0E7 !important;' +
+						'color: ' + darkTxt + ' !important;' +
 					'}' +
 					'#topmenu, #top_thread, .kfc-m-drawer, .k_midx, .index1 .indexlbtit, .index1 li.indexlbtit2,' +
 					'.k_tl_head, .k_tl_list, .k_tl_sub, .k_read_head, html body .k_read_floor, .k_fp, .k_post,' +
@@ -4344,8 +4369,10 @@ html body .k_tl_row.kfc-kfol-follow {
 					'.kfc-m-emoji-box, .kfc-kfol-dlg, .kfc-kfol-dlg-b, .kfc-kfol-dlg-f, .kfc-kfol-toast {' +
 						'background-color: #20232A !important;' +
 						'border-color: #343A46 !important;' +
-						'color: #DCE0E7 !important;' +
+						'color: ' + darkTxt + ' !important;' +
 					'}' +
+					'.kfc-kfol-dlg-b fieldset { background-color: #1B1E25 !important; border-color: #3A4150 !important; color: ' + darkTxt + ' !important; }' +
+					'.kfc-kfol-dlg-b legend { color: #7BB8FF !important; background-color: transparent !important; }' +
 					'#topmenu .topmenuo3 a, .kfc-m-drawer a, .kfc-m-drawer button, .k_midx_t, .k_tl_tit a,' +
 					'.k_read_content a, .k_prof_act, .k_msg_tab, .k_pf_tab, a.abtn, .pages a {' +
 						'color: #7BB8FF !important;' +
@@ -4353,40 +4380,56 @@ html body .k_tl_row.kfc-kfol-follow {
 					'.k_read_bar, .k_tl_subhd, .kfc-m-drawer-hd, .kfc-kfol-dlg-h, .k_mft {' +
 						'background-color: #262A33 !important;' +
 						'border-color: #343A46 !important;' +
-						'color: #C8CED8 !important;' +
+						'color: ' + darkTxt + ' !important;' +
 					'}' +
-					'input[type="text"], input[type="password"], input[type="number"], textarea, select,' +
-					'.kfc-m-emoji-btn, .kfc-mini-btn, .k_read_opbtn, .k_tl_act {' +
+					'input:not([type]), input[type="text"], input[type="search"], input[type="url"], input[type="email"],' +
+					'input[type="password"], input[type="number"], input[type="color"], textarea, select,' +
+					'[contenteditable="true"], .kfc-m-emoji-btn, .kfc-mini-btn, .k_read_opbtn, .k_tl_act,' +
+					'input[type="submit"], input[type="button"], button:not(.kfc-preset-btn):not(.kfc-preset-del):not(.kfc-preset-add) {' +
 						'background-color: #282C36 !important;' +
 						'border-color: #3E4554 !important;' +
-						'color: #E2E6ED !important;' +
+						'color: ' + darkTxt + ' !important;' +
 					'}' +
-					'blockquote, .blockquote { background-color: #262A33 !important; border-color: #3E4554 !important; color: #C2C8D4 !important; }' +
-					'.k_midx_m, .k_tl_meta, .k_read_time, .k_prof_sub, .k_prof_k, .kfc-custom-tip { color: #959FAE !important; }' +
+					'blockquote, .blockquote { background-color: #262A33 !important; border-color: #3E4554 !important; color: ' + darkMuted + ' !important; }' +
+					'.k_midx_m, .k_tl_meta, .k_read_time, .k_prof_sub, .k_prof_k, .kfc-custom-tip, .kfc-kfol-opt, .kfc-kfol-inp-row label, .kfc-custom-row label, .kfc-custom-val, .kfc-color-hex { color: ' + darkMuted + ' !important; }' +
+					'html body .k_read_content font[color="black"], html body .k_read_content [style*="color:#000"], html body .k_read_content [style*="color: #000"],' +
+					'html body .k_read_content [style*="color:#111"], html body .k_read_content [style*="color:#222"], html body .k_read_content [style*="color:#333"],' +
+					'html body .k_read_content [style*="rgb(0, 0, 0)"], html body .k_read_content [style*="rgb(0,0,0)"] { color: ' + darkTxt + ' !important; }' +
 					'html body .k_read_floor.kfc-kfol-follow, html body .k_midx.kfc-kfol-follow, html body .k_tl_row.kfc-kfol-follow {' +
 						'background-color: #2B241B !important;' +
-					'}'
+					'}' +
+					darkImgCss
 				);
 			} else {
 				css.push(
+					':root { color-scheme: dark; }' +
 					':root, html:root, html:root body, html #alldiv {' +
 						'background: #16181D !important;' +
 						'background-color: #16181D !important;' +
 						'background-image: none !important;' +
-						'color: #DCE0E7 !important;' +
+						'color: ' + darkTxt + ' !important;' +
 					'}' +
 					'.topmenuo, .topmenuo1, .topmenuo2, .topmenuo6, .topmenuo7, .topmenuo7 a,' +
 					'.k_ale, html .ind_ops, html .ind_op, html .ind_prog, html #k_g26, .k_g26_head,' +
 					'.k_thhead, .thread1, .thread1 th, .thread1 td, .k_rdhead, html body .k_rdfloor, html body .k_floormain,' +
 					'.k_floormenu, .k_prf, .k_prf_avatar, .k_prf_sign, .k_prf_btn, .k_msg, .k_msgbox, .k_msgbox_txt,' +
 					'.k_pf, .k_fav, .k_pm, .k_lv2_card, .k_lv2_opt, .k_lv2_drop, .kfc-custom-panel,' +
-					'.kfc-kfol-dlg, .kfc-kfol-dlg-b, .kfc-kfol-dlg-f, .kfc-kfol-toast, .kfc-kfol-mqbar {' +
+					'.kfc-kfol-dlg, .kfc-kfol-dlg-b, .kfc-kfol-dlg-f, .kfc-kfol-toast, .kfc-kfol-mqbar,' +
+					'.kf_auth_box, .katt_box, .kf_flink, .kf_flink_b {' +
 						'background-color: #20232A !important;' +
 						'border-color: #343A46 !important;' +
-						'color: #DCE0E7 !important;' +
+						'color: ' + darkTxt + ' !important;' +
 					'}' +
+					'.kf_flink_t { background-color: #262A33 !important; border-color: #343A46 !important; color: #7BB8FF !important; }' +
+					'html body .kf_flink_b a, html body .kf_flink_b a.is-in { background-color: #282D37 !important; border-color: #3E4554 !important; color: #7BB8FF !important; }' +
+					'html body .kf_flink_b a:hover, html body .kf_flink_b a.is-in:hover { background-color: #343B49 !important; color: #FFB366 !important; }' +
+					'.kf_foot, .kf_foot_tip, .kf_foot_bar, .kf_foot_lab, .kf_foot_sub, .kf_foot_meta { color: ' + darkMuted + ' !important; border-color: #2D323E !important; }' +
+					'.kf_foot_mail { color: #7BB8FF !important; }' +
+					'.kfc-kfol-dlg-b fieldset { background-color: #1B1E25 !important; border-color: #3A4150 !important; color: ' + darkTxt + ' !important; }' +
+					'.kfc-kfol-dlg-b legend { color: #7BB8FF !important; background-color: transparent !important; }' +
+					'.kfc-kfol-dlg-b div[style*="color:#777"], .kfc-kfol-dlg-b span[style*="color:#888"], #kfc-kfol-import-msg { color: ' + darkMuted + ' !important; }' +
 					'.topmenuo1 > li > a, .topmenuo2 > li > a, .topmenuo7 a, .rightboxa a, .thread1 td a,' +
-					'.k_rdhead a, .k_content a, .k_prf_btn, .k_msg_tab, .k_pf_tab, .pages a {' +
+					'.k_rdhead a, .k_content a, .k_prf_btn, .k_msg_tab, .k_pf_tab, .pages a, .katt_row .abtn {' +
 						'color: #7BB8FF !important;' +
 					'}' +
 					'.topmenuo1 li a:hover, .topmenuo2 li a:hover, .topmenuo7 a:hover, .ind_op:hover, .k_prf_btn:hover, .pages a:hover {' +
@@ -4405,7 +4448,7 @@ html body .k_tl_row.kfc-kfol-follow {
 					'html .kf_idx .indexlbtc a.kfc-kfol-end, html .indexlbtc a.kfc-kfol-end {' +
 						'background-color: #262A33 !important;' +
 						'border-color: #3E4554 !important;' +
-						'color: #9AA4B4 !important;' +
+						'color: ' + darkMuted + ' !important;' +
 					'}' +
 					'html body .kf_idx .indexlbtc.kfc-kfol-follow a:not(.kfc-kfol-end),' +
 					'html body .indexlbtc.kfc-kfol-follow a:not(.kfc-kfol-end) {' +
@@ -4419,53 +4462,78 @@ html body .k_tl_row.kfc-kfol-follow {
 					'.ind_op_tx b, .k_rdhead_tit, .k_prf_name, .k_prf_item b, html body .k_rdfloor .k_content,' +
 					'html body .k_rdfloor .k_floorhead, html body .k_rdfloor .k_floorhead > span:first-child,' +
 					'html body .k_rdfloor .k_floorhead .kfc-kfol-floorlink, html body .k_rdhead_meta b, html body .k_rdhead_meta strong,' +
-					'html body .k_rdhead_meta span, html body .k_g26_tit, html body .kfc-kfol-goto, .kfc-theme-title .k_f18 {' +
-						'color: #E2E6ED !important;' +
+					'html body .k_rdhead_meta span, html body .k_g26_tit, html body .kfc-kfol-goto, .kfc-theme-title .k_f18,' +
+					'.ped_section, .ped_label {' +
+						'color: ' + darkTxt + ' !important;' +
 					'}' +
 					'.ind_op_tx i, .ind_prog_head, .k_fch, html body .k_rdhead_meta, .k_prf_meta, .k_prf_item span,' +
 					'html body .k_rdfloor .k_floorhead span[style*="999"], html body .k_rdfloor .k_floorfoot,' +
-					'.kfc-custom-row label, .kfc-custom-val, .kfc-color-hex, .kfc-custom-tip, .kfc-kfol-opt, .kfc-kfol-inp-row label {' +
-						'color: #9AA3B2 !important;' +
+					'.kfc-custom-row label, .kfc-custom-val, .kfc-color-hex, .kfc-custom-tip, .kfc-kfol-opt, .kfc-kfol-inp-row label,' +
+					'.ped_section small, .ped_field .ped_hint, .ped_statusbar {' +
+						'color: ' + darkMuted + ' !important;' +
 					'}' +
 					'html body .k_rdfloor .k_floorhead, .k_msg_tbl th, .k_msgbox_tit, .kfc-kfol-dlg-h,' +
 					'html body .k_rdfloor .k_floorhead .readcza, html body .k_rdfloor .readcza,' +
 					'html body .k_rdfloor .kfc-kfol-mq-chk, html body .pages a, html body .k_rdfavor,' +
 					'html body .k_rdhead_btns a, html body .k_rdreply, html body #read_tui, html body .k_g26_round,' +
-					'html body .kfc-g26-link, html body .kfc-g26-btn, .kfc-mini-btn, .kfc-kfol-goto button {' +
+					'html body .kfc-g26-link, html body .kfc-g26-btn, .kfc-mini-btn, .kfc-kfol-goto button,' +
+					'.ped-draftbtn, input[type="submit"]:not(.ped_submit), input[type="button"],' +
+					'button:not(.kfc-preset-btn):not(.kfc-preset-del):not(.kfc-preset-add) {' +
 						'background-color: #282D37 !important;' +
 						'border-color: #3E4554 !important;' +
-						'color: #DCE0E7 !important;' +
+						'color: ' + darkTxt + ' !important;' +
 					'}' +
 					'html body .k_rdfloor .k_floorhead .readcza:hover, html body .k_rdfloor .readcza:hover,' +
 					'html body .pages a:hover, html body .k_rdfavor:hover, html body .k_rdreply:hover,' +
-					'html body .kfc-g26-link:hover, html body .kfc-g26-btn:hover, .kfc-mini-btn:hover {' +
+					'html body .kfc-g26-link:hover, html body .kfc-g26-btn:hover, .kfc-mini-btn:hover,' +
+					'input[type="submit"]:not(.ped_submit):hover, input[type="button"]:hover,' +
+					'button:not(.kfc-preset-btn):not(.kfc-preset-del):not(.kfc-preset-add):hover {' +
 						'background-color: #343B49 !important;' +
 						'color: #FFFFFF !important;' +
 					'}' +
+					'.ped_wrapper { background-color: #1C1F26 !important; border-color: #343A46 !important; box-shadow: none !important; }' +
+					'.ped_toolbar, .ped_statusbar, .ped_facebox, .ped_facebox .face, #smiliebox, #menu_face, .ped-palette,' +
+					'.sceditor-toolbar, .sceditor-group, .katt_tip, .katt_lab, .katt_row, .katt_row .abtn {' +
+						'background-color: #232730 !important;' +
+						'border-color: #343A46 !important;' +
+						'color: ' + darkTxt + ' !important;' +
+					'}' +
+					'.ped_section { border-bottom-color: #343A46 !important; }' +
+					'.ped_sep { background-color: #3A4150 !important; }' +
+					'.ped-btn { color: ' + darkTxt + ' !important; }' +
+					'.ped-btn:hover { background-color: #2F3644 !important; border-color: #465066 !important; }' +
+					'.ped-btn img { filter: invert(0.86) hue-rotate(180deg) !important; }' +
+					'.ped_notice, .ped-draftbar { background-color: #2A2419 !important; border-color: #5E4A25 !important; color: #E8C57B !important; }' +
 					'html body .ind_prog_link { background-color: #1F2D22 !important; border-color: #467A46 !important; color: #A6E3A1 !important; }' +
 					'html body .ind_prog_link b { color: #8CE884 !important; }' +
 					'html body .ind_reward_item { background-color: #2A452B !important; color: #D8F5D6 !important; }' +
 					'html body #read_tui { color: #FF8888 !important; }' +
-					'html body .k_rdfloor .k_content font[color="black"], html body .k_rdfloor .k_content [style*="color:#000"], html body .k_rdfloor .k_content [style*="color: #000"] { color: #DCE0E7 !important; }' +
-					'.k_inpu, .k_butt, input[type="text"], input[type="password"], input[type="number"], textarea, select {' +
-						'background-color: #282C36 !important;' +
+					'html body .k_rdfloor .k_content font[color="black"], html body .k_rdfloor .k_content [style*="color:#000"], html body .k_rdfloor .k_content [style*="color: #000"],' +
+					'html body .k_rdfloor .k_content [style*="color:#111"], html body .k_rdfloor .k_content [style*="color:#222"], html body .k_rdfloor .k_content [style*="color:#333"],' +
+					'html body .k_rdfloor .k_content [style*="rgb(0, 0, 0)"], html body .k_rdfloor .k_content [style*="rgb(0,0,0)"] { color: ' + darkTxt + ' !important; }' +
+					'.k_inpu, .k_butt, .ped_input, .ped-palette-input, .ped_sizebox select,' +
+					'input:not([type]), input[type="text"], input[type="search"], input[type="url"], input[type="email"],' +
+					'input[type="password"], input[type="number"], input[type="color"], textarea, .ped_wrapper textarea#textarea, select,' +
+					'form[name="FORM"] [contenteditable="true"], [contenteditable="true"], .sceditor-container, .wysiwyg-editor, .kfe-editor {' +
+						'background-color: #1B1E25 !important;' +
 						'border-color: #3E4554 !important;' +
-						'color: #E2E6ED !important;' +
+						'color: ' + darkTxt + ' !important;' +
 					'}' +
-					'blockquote, .blockquote { background-color: #262A33 !important; border-color: #3E4554 !important; color: #C2C8D4 !important; }' +
+					'.sceditor-button { background-color: #282D37 !important; border-color: #3E4554 !important; }' +
+					'blockquote, .blockquote { background-color: #262A33 !important; border-color: #3E4554 !important; color: ' + darkMuted + ' !important; }' +
 					'.kfc-preset-add { background-color: #262A33 !important; border-color: #4A5468 !important; color: #8AB4F8 !important; }' +
-					'.kfc-kfol-dlg-b fieldset { border-color: #3A4150 !important; }' +
-					'.kf_fw_ig1, .kf_fw_ig4, .kf_fw_ig1 td, .kf_fw_ig4 td, .kf_fw_ig_title2, #boxtext { background-color: #20232A !important; border-color: #343A46 !important; color: #DCE0E7 !important; }' +
+					'.kf_fw_ig1, .kf_fw_ig4, .kf_fw_ig1 td, .kf_fw_ig4 td, .kf_fw_ig_title2, #boxtext { background-color: #20232A !important; border-color: #343A46 !important; color: ' + darkTxt + ' !important; }' +
 					'.kf_fw_ig_title1 { background-color: #2B3350 !important; color: #E2E8F8 !important; }' +
 					'.kf_fw_ig_title2 a, .kf_fw_ig1 a:not(.kfc-box-all), .kf_fw_ig4 a { color: #7BB8FF !important; }' +
 					'.kf_fw_ig_title2 a[style*="ff0000"], .kf_fw_ig_title2 a[style*="FF0000"] { color: #FF7B7B !important; }' +
 					'.kf_fw_ig1 span[style*="0000CC"], .kf_fw_ig1 span[style*="0000cc"], .kf_fw_ig1 span[style*="0000FF"], .kf_fw_ig1 span[style*="0000ff"], .kf_fw_ig4 span[style*="0000FF"], .kf_fw_ig4 span[style*="0000ff"] { color: #7BB8FF !important; }' +
-					'.kfc-mybp-bar, .kfc-mybp-sum { background-color: #242834 !important; border-color: #3A4150 !important; color: #DCE0E7 !important; }' +
-					'.kfc-mybp-bar label, .kfc-mybp-status { color: #B8C4D8 !important; }' +
-					'.kfc-mybp-log { background-color: #1A1D24 !important; border-color: #343A46 !important; color: #DCE0E7 !important; }' +
+					'.kfc-mybp-bar, .kfc-mybp-sum { background-color: #242834 !important; border-color: #3A4150 !important; color: ' + darkTxt + ' !important; }' +
+					'.kfc-mybp-bar label, .kfc-mybp-status { color: ' + darkMuted + ' !important; }' +
+					'.kfc-mybp-log { background-color: #1A1D24 !important; border-color: #343A46 !important; color: ' + darkTxt + ' !important; }' +
 					'.kfc-mybp-log-line { border-bottom-color: #2C313E !important; }' +
 					'.kfc-box-act { color: #7BB8FF !important; }' +
-					'.kfc-box-act.kfc-box-all { color: #FFB366 !important; }'
+					'.kfc-box-act.kfc-box-all { color: #FFB366 !important; }' +
+					darkImgCss
 				);
 			}
 		} else if (customColor.toUpperCase() !== '#FFFBF4') {
@@ -4644,6 +4712,32 @@ html body .k_tl_row.kfc-kfol-follow {
 		return css.join('\n');
 	}
 
+	function syncDarkEditorIframes(theme) {
+		var isDark = theme && !theme.allowExtBg && !theme.customUrl && !!theme.darkMode;
+		var txtPct = Math.max(50, Math.min(100, Number(theme && theme.darkTextBrightness != null ? theme.darkTextBrightness : 88)));
+		var tb = txtPct / 100;
+		var darkTxt = 'rgb(' + Math.round(242 * tb) + ', ' + Math.round(246 * tb) + ', ' + Math.round(252 * tb) + ')';
+		var iframes = document.querySelectorAll('form[name="FORM"] iframe, .sceditor-container iframe, .ped_wrapper iframe');
+		for (var i = 0; i < iframes.length; i++) {
+			try {
+				var doc = iframes[i].contentDocument;
+				if (!doc || !doc.head) continue;
+				var st = doc.getElementById('kf-classic-dark-iframe-css');
+				if (isDark) {
+					var cssText = 'html, body { background: #1B1E25 !important; color: ' + darkTxt + ' !important; caret-color: ' + darkTxt + ' !important; } a { color: #7BB8FF !important; }';
+					if (!st) {
+						st = doc.createElement('style');
+						st.id = 'kf-classic-dark-iframe-css';
+						doc.head.appendChild(st);
+					}
+					if (st.textContent !== cssText) st.textContent = cssText;
+				} else if (st && st.parentNode) {
+					st.parentNode.removeChild(st);
+				}
+			} catch (e) {}
+		}
+	}
+
 	var kfcSetRootBg = false;
 	function applyTheme(theme) {
 		CURRENT_THEME = Object.assign({}, DEFAULT_THEME, theme || {});
@@ -4665,18 +4759,23 @@ html body .k_tl_row.kfc-kfol-follow {
 		var style = document.getElementById('kf-classic-theme-css');
 		if (!style) {
 			// 首次无自定义背景时无需额外创建空 style 节点；一旦需要或已存在则原地更新，绝不迁移节点防闪烁
-			if (!nextCss) return true;
+			if (!nextCss) {
+				syncDarkEditorIframes(CURRENT_THEME);
+				return true;
+			}
 			var target = document.documentElement || document.head;
 			if (!target) return false;
 			style = document.createElement('style');
 			style.id = 'kf-classic-theme-css';
 			style.textContent = nextCss;
 			target.appendChild(style);
+			syncDarkEditorIframes(CURRENT_THEME);
 			return true;
 		}
 		if (style.textContent !== nextCss) {
 			style.textContent = nextCss;
 		}
+		syncDarkEditorIframes(CURRENT_THEME);
 		return true;
 	}
 
@@ -5208,6 +5307,23 @@ html body .k_tl_row.kfc-kfol-follow {
 					'<input type="range" id="kfc-post-op" min="40" max="100" step="1">' +
 					'<span class="kfc-custom-val" id="kfc-post-op-val">96%</span>' +
 				'</div>' +
+				'<div class="kfc-dark-opts" id="kfc-dark-opts" style="display:none;border-top:1px dashed #3A4150;margin-top:4px;padding-top:4px;">' +
+					'<div class="kfc-custom-row">' +
+						'<label for="kfc-dark-img">暗色图片</label>' +
+						'<input type="range" id="kfc-dark-img" min="40" max="100" step="5">' +
+						'<span class="kfc-custom-val" id="kfc-dark-img-val">85%</span>' +
+					'</div>' +
+					'<div class="kfc-custom-row">' +
+						'<label for="kfc-dark-txt">暗色文字</label>' +
+						'<input type="range" id="kfc-dark-txt" min="50" max="100" step="1">' +
+						'<span class="kfc-custom-val" id="kfc-dark-txt-val">88%</span>' +
+					'</div>' +
+					'<div class="kfc-custom-row">' +
+						'<label class="kfc-custom-chk" title="暗色模式下鼠标悬停在帖子图片上时，平滑恢复 100% 原亮度">' +
+							'<input type="checkbox" id="kfc-dark-img-hover"> 悬停图片恢复原亮度' +
+						'</label>' +
+					'</div>' +
+				'</div>' +
 				'<div class="kfc-custom-row">' +
 					'<label class="kfc-custom-chk" title="开启后脚本暂停自定义背景锁定，允许「保护眼睛」、Dark Reader 等浏览器插件自由覆盖页面背景">' +
 						'<input type="checkbox" id="kfc-allow-ext-bg"> 允许其它插件覆盖背景' +
@@ -5241,6 +5357,12 @@ html body .k_tl_row.kfc-kfol-follow {
 		var opVal = box.querySelector('#kfc-panel-op-val');
 		var postOpRange = box.querySelector('#kfc-post-op');
 		var postOpVal = box.querySelector('#kfc-post-op-val');
+		var darkOptsBox = box.querySelector('#kfc-dark-opts');
+		var darkImgRange = box.querySelector('#kfc-dark-img');
+		var darkImgVal = box.querySelector('#kfc-dark-img-val');
+		var darkTxtRange = box.querySelector('#kfc-dark-txt');
+		var darkTxtVal = box.querySelector('#kfc-dark-txt-val');
+		var darkImgHoverChk = box.querySelector('#kfc-dark-img-hover');
 		var allowExtChk = box.querySelector('#kfc-allow-ext-bg');
 		var tipEl = box.querySelector('#kfc-custom-tip');
 
@@ -5269,6 +5391,17 @@ html body .k_tl_row.kfc-kfol-follow {
 			opVal.textContent = opRange.value + '%';
 			postOpRange.value = String(CURRENT_THEME.postOpacity != null ? CURRENT_THEME.postOpacity : 96);
 			postOpVal.textContent = postOpRange.value + '%';
+			var inDark = !CURRENT_THEME.allowExtBg && !CURRENT_THEME.customUrl && !!CURRENT_THEME.darkMode;
+			if (darkOptsBox) darkOptsBox.style.display = inDark ? 'block' : 'none';
+			if (darkImgRange && darkImgVal) {
+				darkImgRange.value = String(CURRENT_THEME.darkImgBrightness != null ? CURRENT_THEME.darkImgBrightness : 85);
+				darkImgVal.textContent = darkImgRange.value + '%';
+			}
+			if (darkTxtRange && darkTxtVal) {
+				darkTxtRange.value = String(CURRENT_THEME.darkTextBrightness != null ? CURRENT_THEME.darkTextBrightness : 88);
+				darkTxtVal.textContent = darkTxtRange.value + '%';
+			}
+			if (darkImgHoverChk) darkImgHoverChk.checked = CURRENT_THEME.darkImgHoverRestore !== false;
 			if (allowExtChk) allowExtChk.checked = !!CURRENT_THEME.allowExtBg;
 			renderBgGallery(presetGrid, updateAndSave, function () { fileInput.click(); });
 		}
@@ -5371,6 +5504,24 @@ html body .k_tl_row.kfc-kfol-follow {
 			updateAndSave({ postOpacity: Number(postOpRange.value) });
 		});
 
+		if (darkImgRange) {
+			darkImgRange.addEventListener('input', function () {
+				if (darkImgVal) darkImgVal.textContent = darkImgRange.value + '%';
+				updateAndSave({ darkImgBrightness: Number(darkImgRange.value) });
+			});
+		}
+		if (darkTxtRange) {
+			darkTxtRange.addEventListener('input', function () {
+				if (darkTxtVal) darkTxtVal.textContent = darkTxtRange.value + '%';
+				updateAndSave({ darkTextBrightness: Number(darkTxtRange.value) });
+			});
+		}
+		if (darkImgHoverChk) {
+			darkImgHoverChk.addEventListener('change', function () {
+				updateAndSave({ darkImgHoverRestore: !!darkImgHoverChk.checked });
+			});
+		}
+
 		if (allowExtChk) {
 			allowExtChk.addEventListener('change', function () {
 				var on = !!allowExtChk.checked;
@@ -5460,6 +5611,23 @@ html body .k_tl_row.kfc-kfol-follow {
 							'<input type="range" id="kfc-mbg-post-op" min="40" max="100" step="1">' +
 							'<span class="kfc-custom-val" id="kfc-mbg-post-op-val">96%</span>' +
 						'</div>' +
+						'<div class="kfc-dark-opts" id="kfc-mbg-dark-opts" style="display:none;border-top:1px dashed #3A4150;margin-top:4px;padding-top:4px;">' +
+							'<div class="kfc-custom-row">' +
+								'<label for="kfc-mbg-dark-img">暗色图片</label>' +
+								'<input type="range" id="kfc-mbg-dark-img" min="40" max="100" step="5">' +
+								'<span class="kfc-custom-val" id="kfc-mbg-dark-img-val">85%</span>' +
+							'</div>' +
+							'<div class="kfc-custom-row">' +
+								'<label for="kfc-mbg-dark-txt">暗色文字</label>' +
+								'<input type="range" id="kfc-mbg-dark-txt" min="50" max="100" step="1">' +
+								'<span class="kfc-custom-val" id="kfc-mbg-dark-txt-val">88%</span>' +
+							'</div>' +
+							'<div class="kfc-custom-row">' +
+								'<label class="kfc-custom-chk" title="暗色模式下悬停帖子图片恢复 100% 原亮度">' +
+									'<input type="checkbox" id="kfc-mbg-dark-img-hover"> 悬停图片恢复原亮度' +
+								'</label>' +
+							'</div>' +
+						'</div>' +
 						'<div class="kfc-custom-row">' +
 							'<label class="kfc-custom-chk" title="开启后脚本暂停自定义背景锁定，允许「保护眼睛」、Dark Reader 等浏览器插件自由覆盖页面背景">' +
 								'<input type="checkbox" id="kfc-mbg-allow-ext"> 允许其它插件覆盖背景' +
@@ -5493,6 +5661,12 @@ html body .k_tl_row.kfc-kfol-follow {
 		var opVal = mask.querySelector('#kfc-mbg-op-val');
 		var postOpRange = mask.querySelector('#kfc-mbg-post-op');
 		var postOpVal = mask.querySelector('#kfc-mbg-post-op-val');
+		var mDarkOptsBox = mask.querySelector('#kfc-mbg-dark-opts');
+		var mDarkImgRange = mask.querySelector('#kfc-mbg-dark-img');
+		var mDarkImgVal = mask.querySelector('#kfc-mbg-dark-img-val');
+		var mDarkTxtRange = mask.querySelector('#kfc-mbg-dark-txt');
+		var mDarkTxtVal = mask.querySelector('#kfc-mbg-dark-txt-val');
+		var mDarkImgHoverChk = mask.querySelector('#kfc-mbg-dark-img-hover');
 		var allowExtChk = mask.querySelector('#kfc-mbg-allow-ext');
 		var tipEl = mask.querySelector('#kfc-mbg-tip');
 
@@ -5519,6 +5693,17 @@ html body .k_tl_row.kfc-kfol-follow {
 			opVal.textContent = opRange.value + '%';
 			postOpRange.value = String(CURRENT_THEME.postOpacity != null ? CURRENT_THEME.postOpacity : 96);
 			postOpVal.textContent = postOpRange.value + '%';
+			var mInDark = !CURRENT_THEME.allowExtBg && !CURRENT_THEME.customUrl && !!CURRENT_THEME.darkMode;
+			if (mDarkOptsBox) mDarkOptsBox.style.display = mInDark ? 'block' : 'none';
+			if (mDarkImgRange && mDarkImgVal) {
+				mDarkImgRange.value = String(CURRENT_THEME.darkImgBrightness != null ? CURRENT_THEME.darkImgBrightness : 85);
+				mDarkImgVal.textContent = mDarkImgRange.value + '%';
+			}
+			if (mDarkTxtRange && mDarkTxtVal) {
+				mDarkTxtRange.value = String(CURRENT_THEME.darkTextBrightness != null ? CURRENT_THEME.darkTextBrightness : 88);
+				mDarkTxtVal.textContent = mDarkTxtRange.value + '%';
+			}
+			if (mDarkImgHoverChk) mDarkImgHoverChk.checked = CURRENT_THEME.darkImgHoverRestore !== false;
 			if (allowExtChk) allowExtChk.checked = !!CURRENT_THEME.allowExtBg;
 			renderBgGallery(mPresetGrid, updateAndSaveModal, function () { fileInput.click(); });
 		}
@@ -5586,6 +5771,23 @@ html body .k_tl_row.kfc-kfol-follow {
 			postOpVal.textContent = postOpRange.value + '%';
 			updateAndSaveModal({ postOpacity: Number(postOpRange.value) });
 		});
+		if (mDarkImgRange) {
+			mDarkImgRange.addEventListener('input', function () {
+				if (mDarkImgVal) mDarkImgVal.textContent = mDarkImgRange.value + '%';
+				updateAndSaveModal({ darkImgBrightness: Number(mDarkImgRange.value) });
+			});
+		}
+		if (mDarkTxtRange) {
+			mDarkTxtRange.addEventListener('input', function () {
+				if (mDarkTxtVal) mDarkTxtVal.textContent = mDarkTxtRange.value + '%';
+				updateAndSaveModal({ darkTextBrightness: Number(mDarkTxtRange.value) });
+			});
+		}
+		if (mDarkImgHoverChk) {
+			mDarkImgHoverChk.addEventListener('change', function () {
+				updateAndSaveModal({ darkImgHoverRestore: !!mDarkImgHoverChk.checked });
+			});
+		}
 		if (allowExtChk) {
 			allowExtChk.addEventListener('change', function () {
 				var on = !!allowExtChk.checked;
@@ -7998,6 +8200,9 @@ html body .k_tl_row.kfc-kfol-follow {
 					(node.classList && (node.classList.contains('kfc-kfol-end') || node.classList.contains('kfc-kfol-tpages') || node.classList.contains('kfc-kfol-follow-tag') || node.classList.contains('kfc-m-emoji-box') || node.classList.contains('kfc-zd-op') || node.classList.contains('kfc-prf-act') || node.classList.contains('kfc-box-act') || node.classList.contains('kfc-box-sep') || node.classList.contains('kfc-mybp-sum') || node.classList.contains('kfc-mybp-log')))
 				) continue;
 				cleanBeautifyEffects(node);
+				if (CURRENT_THEME.darkMode && !CURRENT_THEME.customUrl && (node.tagName === 'IFRAME' || (node.querySelector && node.querySelector('iframe')))) {
+					setTimeout(function () { syncDarkEditorIframes(CURRENT_THEME); }, 60);
+				}
 			}
 		}
 	});
@@ -8021,6 +8226,7 @@ html body .k_tl_row.kfc-kfol-follow {
 			if (ils) mountThemePanel(ils);
 		}
 		if (KFOL_ENABLED) initKFOnline();
+		syncDarkEditorIframes(CURRENT_THEME);
 	}
 
 	if (document.readyState === 'loading') {

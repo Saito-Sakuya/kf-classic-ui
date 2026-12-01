@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         KF 绯月论坛经典旧版界面（融合 KFOnline 助手）
 // @namespace    https://bbs.kfpromax.com/
-// @version      2.2.12
+// @version      2.2.13
 // @description  还原绯月论坛电脑版与手机版经典旧版界面，支持自定义背景（兼容护眼扩展）与小游戏自动折叠；融合 KFOnline 助手常用功能，可在油猴菜单一键开关避让原版插件。
 // @author       Saito-Sakuya
 // @license      MIT
@@ -5738,16 +5738,119 @@ html body .k_tl_row.kfc-kfol-follow {
 		}, duration || 3200);
 	}
 
+	function extractItemLabelFromObj(item) {
+		if (typeof item === 'string') return item.trim();
+		if (!item || typeof item !== 'object') return '';
+		var keys = ['name', 'username', 'user', 'keyWord', 'keyword', 'word', 'text'];
+		for (var i = 0; i < keys.length; i++) {
+			var v = item[keys[i]];
+			if (typeof v === 'string' && v.trim()) return v.trim();
+		}
+		return '';
+	}
+
+	function dedupePreserveCase(items) {
+		var seen = {};
+		var out = [];
+		for (var i = 0; i < items.length; i++) {
+			var v = String(items[i] || '').trim();
+			if (!v) continue;
+			var lk = v.toLowerCase();
+			if (seen[lk]) continue;
+			seen[lk] = true;
+			out.push(v);
+		}
+		return out;
+	}
+
 	function parseList(str) {
-		return String(str || '')
-			.split(/[\n,，]+/)
-			.map(function (s) { return s.trim(); })
-			.filter(Boolean);
+		var raw = String(str || '').trim();
+		if (!raw) return [];
+
+		// 1. 若整体为合法 JSON（兼容旧版 KFOL 助手直接导出的数组或备份对象）
+		if (raw.charAt(0) === '[' || raw.charAt(0) === '{') {
+			try {
+				var parsed = JSON.parse(raw);
+				if (Array.isArray(parsed)) {
+					return dedupePreserveCase(parsed.map(extractItemLabelFromObj));
+				}
+				if (parsed && typeof parsed === 'object') {
+					var fromObj = [];
+					['blockUserList', 'followUserList', 'blockThreadList'].forEach(function (k) {
+						if (Array.isArray(parsed[k])) {
+							parsed[k].forEach(function (it) { fromObj.push(extractItemLabelFromObj(it)); });
+						}
+					});
+					if (fromObj.length) return dedupePreserveCase(fromObj);
+					var single = extractItemLabelFromObj(parsed);
+					if (single) return [single];
+				}
+			} catch (e) {}
+		}
+
+		// 2. 兼容混合格式或残缺粘贴（例如 [{"name":"nu2005","type":0},{"name":"花之樱","type":0}], maple岩石）
+		var items = [];
+		var foundJsonObj = false;
+		var remainder = raw.replace(/\{[^{}]*\}/g, function (seg) {
+			if (!/["'](?:name|username|user|keyWord|keyword|word|type)["']\s*:/.test(seg)) {
+				return seg;
+			}
+			foundJsonObj = true;
+			try {
+				var obj = JSON.parse(seg);
+				var lbl = extractItemLabelFromObj(obj);
+				if (lbl) items.push(lbl);
+				return ',';
+			} catch (e) {
+				var m = seg.match(/"(?:name|username|user|keyWord|keyword|word)"\s*:\s*"((?:\\.|[^"\\])+)"/);
+				if (m) {
+					try { items.push(JSON.parse('"' + m[1] + '"')); }
+					catch (e2) { items.push(m[1]); }
+				}
+				return ',';
+			}
+		});
+
+		// 仅在检测到旧版 JSON 片段时清理残留的方括号、花括号及残缺 "type":0 等碎片，避免误伤含括号的普通用户名
+		if (foundJsonObj || /"type"\s*:\s*\d+\s*\}/.test(remainder)) {
+			remainder = remainder
+				.replace(/"(?:type|includeUser|excludeUser|includeType|excludeType)"\s*:\s*(?:\[[^\]]*\]|\d+|true|false|null|"[^"]*")\s*\}?/gi, ',')
+				.replace(/[\[\]{}]/g, ',');
+		}
+
+		remainder.split(/[\n,，]+/).forEach(function (s) {
+			var t = s.trim();
+			if (t) items.push(t);
+		});
+
+		return dedupePreserveCase(items);
 	}
 
 	function parseMemoMap(str) {
 		var map = {};
-		String(str || '').split('\n').forEach(function (line) {
+		var raw = String(str || '').trim();
+		if (!raw) return map;
+
+		// 兼容旧版 KFOL 助手 userMemoList JSON 对象（{"用户名":"备注"}）
+		if (raw.charAt(0) === '{') {
+			try {
+				var obj = JSON.parse(raw);
+				if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
+					var target = (obj.userMemoList && typeof obj.userMemoList === 'object' && !Array.isArray(obj.userMemoList))
+						? obj.userMemoList
+						: obj;
+					Object.keys(target).forEach(function (k) {
+						var v = target[k];
+						if (typeof v === 'string' && k.trim() && v.trim()) {
+							map[k.trim()] = v.trim();
+						}
+					});
+					if (Object.keys(map).length) return map;
+				}
+			} catch (e) {}
+		}
+
+		raw.split('\n').forEach(function (line) {
 			var idx = line.indexOf('=');
 			if (idx <= 0) idx = line.indexOf('：');
 			if (idx <= 0) idx = line.indexOf(':');
@@ -5758,6 +5861,68 @@ html body .k_tl_row.kfc-kfol-follow {
 			}
 		});
 		return map;
+	}
+
+	function formatMemoMap(map) {
+		var lines = [];
+		Object.keys(map || {}).forEach(function (k) {
+			if (k && map[k]) lines.push(k + '=' + map[k]);
+		});
+		return lines.join('\n');
+	}
+
+	function parseLegacyKfolBackup(rawText) {
+		var text = String(rawText || '').trim();
+		if (!text) return null;
+		var out = { blockUsers: [], followUsers: [], blockKeywords: [], userMemos: {} };
+		try {
+			var data = JSON.parse(text);
+			if (Array.isArray(data)) {
+				// 独立数组：判断是关键词列表还是用户列表
+				var isKw = data.some(function (x) { return x && typeof x === 'object' && ('keyWord' in x || 'keyword' in x); });
+				var extracted = dedupePreserveCase(data.map(extractItemLabelFromObj));
+				if (isKw) out.blockKeywords = extracted;
+				else out.blockUsers = extracted;
+				return out;
+			}
+			if (data && typeof data === 'object') {
+				var src = (data.Config && typeof data.Config === 'object') ? data.Config : data;
+				if (Array.isArray(src.blockUserList)) {
+					out.blockUsers = dedupePreserveCase(src.blockUserList.map(extractItemLabelFromObj));
+				}
+				if (Array.isArray(src.followUserList)) {
+					out.followUsers = dedupePreserveCase(src.followUserList.map(extractItemLabelFromObj));
+				}
+				if (Array.isArray(src.blockThreadList)) {
+					out.blockKeywords = dedupePreserveCase(src.blockThreadList.map(extractItemLabelFromObj));
+				}
+				if (src.userMemoList && typeof src.userMemoList === 'object' && !Array.isArray(src.userMemoList)) {
+					Object.keys(src.userMemoList).forEach(function (k) {
+						var v = src.userMemoList[k];
+						if (typeof v === 'string' && k.trim() && v.trim()) out.userMemos[k.trim()] = v.trim();
+					});
+				}
+				var hasAny = out.blockUsers.length || out.followUsers.length || out.blockKeywords.length || Object.keys(out.userMemos).length;
+				if (hasAny) return out;
+				// 纯用户备注 JSON 对象（{"用户名":"备注"}）
+				var memoCount = 0;
+				Object.keys(src).forEach(function (k) {
+					if (typeof src[k] === 'string' && k.trim() && src[k].trim()) {
+						out.userMemos[k.trim()] = src[k].trim();
+						memoCount++;
+					}
+				});
+				if (memoCount) return out;
+			}
+		} catch (e) {
+			// 非完整 JSON（如残缺粘贴或混合格式）：兜底按用户列表提取
+			var fallback = parseList(text);
+			if (fallback.length) {
+				out.blockUsers = fallback;
+				return out;
+			}
+		}
+		return null;
 	}
 
 	function getTodayStr() {
@@ -5888,11 +6053,21 @@ html body .k_tl_row.kfc-kfol-follow {
 						'<div class="kfc-kfol-inp-row"><label>自定义本人等级色</label><input type="text" data-s="customMySmColor" placeholder="留空不改，例如 #009CFF（仅自己可见）"></div>' +
 					'</fieldset>' +
 					'<fieldset><legend>屏蔽 / 关注 / 用户备注</legend>' +
-						'<div class="kfc-kfol-inp-row"><label>屏蔽用户名</label><textarea rows="2" data-s="blockUsers" placeholder="多个用逗号或换行分隔；也可在用户资料页点击「屏蔽该用户」一键加入"></textarea></div>' +
-						'<div class="kfc-kfol-inp-row"><label>屏蔽标题关键词</label><input type="text" data-s="blockKeywords" placeholder="多个用逗号分隔"></div>' +
-						'<div class="kfc-kfol-inp-row"><label>关注高亮用户</label><textarea rows="2" data-s="followUsers" placeholder="多个用逗号或换行分隔；首页、版块与帖子页均高亮显示"></textarea></div>' +
+						'<div class="kfc-kfol-inp-row"><label>屏蔽用户名</label><textarea rows="2" data-s="blockUsers" placeholder="多个用逗号或换行分隔；直接粘贴旧版 KFOL 助手 JSON（如 [{&quot;name&quot;:&quot;xxx&quot;,&quot;type&quot;:0}]）也会自动识别生效"></textarea></div>' +
+						'<div class="kfc-kfol-inp-row"><label>屏蔽标题关键词</label><input type="text" data-s="blockKeywords" placeholder="多个用逗号分隔（兼容旧版 KFOL JSON）"></div>' +
+						'<div class="kfc-kfol-inp-row"><label>关注高亮用户</label><textarea rows="2" data-s="followUsers" placeholder="多个用逗号或换行分隔（兼容旧版 KFOL JSON）；首页、版块与帖子页均高亮显示"></textarea></div>' +
 						'<div class="kfc-kfol-inp-row"><label>关注高亮颜色</label><input type="color" id="kfc-kfol-follow-fc" style="width:38px;height:24px;padding:1px;border:1px solid #CCC;background:#FFF;cursor:pointer;"> <span class="kfc-color-hex" id="kfc-kfol-follow-fc-val">默认</span> <button type="button" class="kfc-mini-btn" id="kfc-kfol-follow-fc-reset">恢复默认</button></div>' +
-						'<div class="kfc-kfol-inp-row"><label>用户备注</label><textarea rows="2" data-s="userMemos" placeholder="每行一条：用户名=备注"></textarea></div>' +
+						'<div class="kfc-kfol-inp-row"><label>用户备注</label><textarea rows="2" data-s="userMemos" placeholder="每行一条：用户名=备注（也兼容旧版 KFOL 备注 JSON）"></textarea></div>' +
+						'<div style="margin-top:6px;">' +
+							'<button type="button" class="kfc-mini-btn" id="kfc-kfol-import-toggle">导入旧版 KFOL 助手备份…</button>' +
+							'<div id="kfc-kfol-import-box" style="display:none;margin-top:6px;">' +
+								'<textarea id="kfc-kfol-import-text" rows="3" style="width:100%;box-sizing:border-box;font-size:11px;padding:4px;" placeholder="粘贴旧版 KFOL 助手的完整设置备份 JSON，或单独的屏蔽/关注数组 [{&quot;name&quot;:&quot;...&quot;,&quot;type&quot;:0}]"></textarea>' +
+								'<div style="margin-top:4px;display:flex;align-items:center;gap:6px;">' +
+									'<button type="button" class="kfc-mini-btn kfc-primary" id="kfc-kfol-import-run">解析并合并到上方列表</button>' +
+									'<span id="kfc-kfol-import-msg" style="font-size:11px;color:#666;"></span>' +
+								'</div>' +
+							'</div>' +
+						'</div>' +
 					'</fieldset>' +
 					'<div style="color:#777;font-size:11px;">提示：如需使用独立的原版 KF Online 助手扩展脚本，请在油猴菜单关闭「KFOnline 助手功能」即可完全避让。</div>' +
 				'</div>' +
@@ -5943,6 +6118,60 @@ html body .k_tl_row.kfc-kfol-follow {
 			});
 		}
 
+		var importToggle = mask.querySelector('#kfc-kfol-import-toggle');
+		var importBox = mask.querySelector('#kfc-kfol-import-box');
+		var importText = mask.querySelector('#kfc-kfol-import-text');
+		var importRun = mask.querySelector('#kfc-kfol-import-run');
+		var importMsg = mask.querySelector('#kfc-kfol-import-msg');
+		if (importToggle && importBox) {
+			importToggle.addEventListener('click', function () {
+				var show = importBox.style.display === 'none';
+				importBox.style.display = show ? 'block' : 'none';
+				if (show && importText) importText.focus();
+			});
+		}
+		if (importRun && importText) {
+			importRun.addEventListener('click', function () {
+				var parsed = parseLegacyKfolBackup(importText.value);
+				if (!parsed) {
+					if (importMsg) importMsg.textContent = '未识别到有效的 KFOL 备份内容，请检查粘贴是否完整。';
+					return;
+				}
+				var summary = [];
+				var buEl = mask.querySelector('[data-s="blockUsers"]');
+				var fuEl = mask.querySelector('[data-s="followUsers"]');
+				var kwEl = mask.querySelector('[data-s="blockKeywords"]');
+				var mmEl = mask.querySelector('[data-s="userMemos"]');
+
+				if (parsed.blockUsers.length && buEl) {
+					var mergedB = dedupePreserveCase(parseList(buEl.value).concat(parsed.blockUsers));
+					buEl.value = mergedB.join(', ');
+					summary.push('屏蔽用户 ' + parsed.blockUsers.length + ' 人');
+				}
+				if (parsed.followUsers.length && fuEl) {
+					var mergedF = dedupePreserveCase(parseList(fuEl.value).concat(parsed.followUsers));
+					fuEl.value = mergedF.join(', ');
+					summary.push('关注用户 ' + parsed.followUsers.length + ' 人');
+				}
+				if (parsed.blockKeywords.length && kwEl) {
+					var mergedK = dedupePreserveCase(parseList(kwEl.value).concat(parsed.blockKeywords));
+					kwEl.value = mergedK.join(', ');
+					summary.push('关键词 ' + parsed.blockKeywords.length + ' 条');
+				}
+				var memoKeys = Object.keys(parsed.userMemos);
+				if (memoKeys.length && mmEl) {
+					var mergedM = Object.assign(parseMemoMap(mmEl.value), parsed.userMemos);
+					mmEl.value = formatMemoMap(mergedM);
+					summary.push('用户备注 ' + memoKeys.length + ' 条');
+				}
+				if (importMsg) {
+					importMsg.textContent = summary.length
+						? ('已合并：' + summary.join('，') + '（请点击右下角「保存并刷新」生效）')
+						: '备份中未包含可导入的列表项。';
+				}
+			});
+		}
+
 		mask.querySelector('#kfc-kfol-close').addEventListener('click', function () { mask.remove(); });
 		mask.addEventListener('click', function (e) { if (e.target === mask) mask.remove(); });
 		mask.querySelector('#kfc-kfol-bonus-now').addEventListener('click', function () { runDailyBonus(true); });
@@ -5960,6 +6189,11 @@ html body .k_tl_row.kfc-kfol-follow {
 			mask.querySelectorAll('input[data-k]').forEach(function (el) { next[el.dataset.k] = el.checked; });
 			mask.querySelectorAll('input[data-n]').forEach(function (el) { next[el.dataset.n] = parseInt(el.value, 10) || 0; });
 			mask.querySelectorAll('[data-s]').forEach(function (el) { next[el.dataset.s] = el.value.trim(); });
+			// 自动将用户粘贴的旧版 KFOL JSON 格式规整为统一的简洁格式，避免混杂残留
+			next.blockUsers = parseList(next.blockUsers).join(', ');
+			next.blockKeywords = parseList(next.blockKeywords).join(', ');
+			next.followUsers = parseList(next.followUsers).join(', ');
+			next.userMemos = formatMemoMap(parseMemoMap(next.userMemos));
 			if (next.perPageFloorNum < 5) next.perPageFloorNum = 20;
 			KFOL_CFG = next;
 			saveKfolCfg(KFOL_CFG);

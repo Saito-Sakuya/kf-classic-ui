@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         KF 绯月论坛经典旧版界面（融合 KFOnline 助手）
 // @namespace    https://bbs.kfpromax.com/
-// @version      2.2.15
+// @version      2.2.16
 // @description  还原绯月论坛电脑版与手机版经典旧版界面，支持自定义背景（兼容护眼扩展）与小游戏自动折叠；融合 KFOnline 助手常用功能，可在油猴菜单一键开关避让原版插件。
 // @author       Saito-Sakuya
 // @license      MIT
@@ -1224,29 +1224,38 @@ ${AUTO_COLLAPSE_GAME ? `
 /* ==================== 8. 板块帖子列表页（thread.php） ==================== */
 .k_thhead {
 	box-sizing: border-box;
-	background: #FFFBF4;
-	border: 1px solid #CCCCFF !important;
+	background: transparent;
+	border: none !important;
 	border-radius: 0 !important;
-	padding: 8px 12px 10px !important;
+	padding: 2px 0 6px !important;
 	box-shadow: none !important;
 }
 .k_thhead_row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.k_thhead_name { flex: 0 0 340px; }
-.k_thhead_search { flex: 1 1 auto; overflow: hidden; }
+.k_thhead_name { flex: 0 0 auto; }
+.k_thhead_search { flex: 0 0 auto; overflow: hidden; }
 .k_thhead_desc {
-	line-height: 24px;
-	margin-top: 8px;
-	padding: 6px 8px 0;
-	border-top: 1px solid #DDDDFF !important;
+	line-height: 22px;
+	margin-top: 5px;
+	padding: 2px 2px 0;
+	border-top: none !important;
+	font-size: 12px;
 }
-.k_thhead .b_tit5 {
+.k_thhead .b_tit5,
+.k_thfoot_guide .b_tit5 {
 	position: relative;
-	font-size: 22px !important;
+	display: inline-block !important;
+	font-size: 16px !important;
 	font-weight: bold !important;
 	color: #3399FF !important;
-	line-height: 34px !important;
+	line-height: 28px !important;
 	letter-spacing: 0 !important;
-	padding-bottom: 0 !important;
+	padding: 0 10px !important;
+	border: 1px solid #DDDDFF !important;
+	background: transparent;
+}
+.k_thfoot_guide .b_tit5 {
+	font-size: 14px !important;
+	line-height: 26px !important;
 }
 .k_thhead .b_tit5::before,
 .k_thhead .b_tit5::after { display: none !important; content: none !important; }
@@ -1258,7 +1267,7 @@ ${AUTO_COLLAPSE_GAME ? `
 	background: #FFFFFF;
 	color: #151515 !important;
 	box-sizing: border-box !important;
-	margin-right: 4px !important;
+	margin-right: -1px !important;
 	border-radius: 0 !important;
 }
 .k_thhead input[type="text"]:focus {
@@ -1284,13 +1293,13 @@ ${AUTO_COLLAPSE_GAME ? `
 }
 .k_thchild {
 	box-sizing: border-box;
-	background: #FFFBF4;
-	border: 1px solid #CCCCFF !important;
+	background: transparent;
+	border: 1px solid #DDDDFF !important;
 	border-radius: 0 !important;
 	box-shadow: none !important;
 	margin-bottom: 0 !important;
 }
-.k_thchild table { background: #FFFBF4; }
+.k_thchild table { background: transparent; }
 .k_thchild td {
 	padding: 4px 10px !important;
 	border-bottom: 1px solid #DDDDFF !important;
@@ -1303,12 +1312,12 @@ ${AUTO_COLLAPSE_GAME ? `
 
 .k_thbody {
 	box-sizing: border-box;
-	background: #FFFBF4;
-	border: 1px solid #CCCCFF !important;
+	background: transparent;
+	border: 1px solid #DDDDFF !important;
 	border-radius: 0 !important;
 	box-shadow: none !important;
 }
-.thread1 { background: #FFFBF4; }
+.thread1 { background: transparent; border-collapse: collapse; }
 .thread1 tr td {
 	border-bottom: 1px solid #DDDDFF !important;
 	background-color: transparent !important;
@@ -1319,9 +1328,116 @@ ${AUTO_COLLAPSE_GAME ? `
 .thread1 tr:last-child td { border-bottom: none !important; }
 .thread1 td:nth-child(2),
 .thread1 td:nth-child(4) { white-space: nowrap; }
-.thread1 .threadtit1 { font-size: 13px !important; width: 560px; letter-spacing: 0 !important; }
+.thread1 td.kfc-thr-open {
+	width: 36px;
+	padding: 0 4px !important;
+	text-align: center !important;
+	white-space: nowrap;
+}
+.thread1 td.kfc-thr-open a.kfc-thr-open-a {
+	display: inline-block;
+	padding: 2px 4px;
+	font-size: 12px;
+	line-height: 20px;
+	color: #0000CC;
+	text-decoration: none !important;
+}
+.thread1 td.kfc-thr-open a.kfc-thr-open-a:hover {
+	color: #ff8f45 !important;
+	text-decoration: underline !important;
+}
+.thread1 td.kfc-thr-open a.kfc-thr-open-a.is-lock {
+	color: #666666 !important;
+}
+.thread1 td.kfc-thr-open a.kfc-thr-open-a.is-top {
+	color: #FF0000 !important;
+	font-weight: bold;
+}
+.thread1 td.kfc-thr-title {
+	padding: 0 8px 0 4px !important;
+	text-align: left !important;
+	white-space: normal;
+}
+.thread1 .threadtit1 { font-size: 13px !important; width: 580px; max-width: 100%; letter-spacing: 0 !important; }
 .thread1 .threadtit1 a { color: #0000CC; }
 .thread1 .threadtit1 a:hover { color: #0000CC; text-decoration: underline !important; }
+.thread1 .kfc-thr-moved-mark { display: none !important; }
+.thread1 ul.pages[style*="float:right"],
+.thread1 ul.pages[style*="float: right"] {
+	flex-wrap: nowrap !important;
+	justify-content: flex-end !important;
+}
+.thread1 ul.pages[style*="float:right"] li a,
+.thread1 ul.pages[style*="float: right"] li a {
+	padding: 0 8px !important;
+}
+.thread1 td.kfc-thr-stat {
+	width: 70px;
+	padding: 0 !important;
+	text-align: center !important;
+	white-space: nowrap;
+}
+.thread1 td.kfc-thr-stat .b_tit6 {
+	margin: 0 !important;
+	padding: 0 !important;
+	list-style: none !important;
+}
+.thread1 td.kfc-thr-stat .b_tit6 a {
+	display: flex !important;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	min-height: 36px;
+	padding: 2px 6px;
+	border-left: 1px solid #DDDDFF !important;
+	border-right: 1px solid #DDDDFF !important;
+	text-decoration: none !important;
+	line-height: 1.2;
+}
+.thread1 .kfc-thr-rep {
+	display: block;
+	font-size: 12px;
+	line-height: 17px;
+	color: #0000CC;
+}
+.thread1 td.kfc-thr-stat .b_tit6 a:hover .kfc-thr-rep {
+	color: #ff8f45;
+}
+.thread1 .kfc-thr-views {
+	display: block;
+	font-size: 11px;
+	line-height: 15px;
+	color: #BBBBBB;
+}
+.thread1 td.kfc-thr-meta {
+	width: 185px;
+	padding: 2px 10px 2px 8px !important;
+	text-align: right !important;
+	white-space: nowrap;
+	line-height: 1.25;
+}
+.thread1 .kfc-thr-author {
+	display: block;
+	font-size: 12px;
+	line-height: 17px;
+	max-width: 168px;
+	margin-left: auto;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.thread1 .kfc-thr-author a {
+	color: #0000CC;
+}
+.thread1 .kfc-thr-time {
+	display: block;
+	font-size: 12px;
+	line-height: 16px;
+	color: #555555;
+}
+.thread1 .kfc-thr-time.kfc-kfol-today {
+	color: #FF0080 !important;
+	font-weight: bold !important;
+}
 .k_thfoot {
 	display: flex;
 	justify-content: space-between;
@@ -2613,7 +2729,8 @@ html body .thread1 tr.kfc-kfol-follow td {
 html body .thread1 tr.kfc-kfol-follow td:first-child {
 	box-shadow: inset 3px 0 0 0 #ff8f45 !important;
 }
-html body .thread1 tr.kfc-kfol-follow td:nth-child(3) a {
+html body .thread1 tr.kfc-kfol-follow .kfc-thr-author a,
+html body .thread1 tr.kfc-kfol-follow td a.bl {
 	color: #D95B00 !important;
 	font-weight: bold !important;
 }
@@ -3704,7 +3821,13 @@ ul.pages, .pages {
 	overflow-wrap: anywhere;
 	word-break: break-word;
 }
-.k_read_content img { max-width: 100% !important; height: auto; }
+html body .k_read_content img,
+html body .tpc_content img {
+	width: auto !important;
+	height: auto !important;
+	min-width: 0 !important;
+	max-width: 100% !important;
+}
 .k_read_content table { max-width: 100% !important; table-layout: fixed; }
 .k_read_content blockquote,
 blockquote {
@@ -3764,8 +3887,7 @@ blockquote {
 .read_fds legend { color: #3399FF; font-weight: bold; padding: 0 4px; }
 .readcza { color: #000000; background-color: #DDDDDD; padding: 2px 6px; font-size: 12px; }
 .tpc_content { font-size: 15px !important; line-height: 1.7 !important; padding: 4px 0 !important; color: #151515; overflow-x: hidden; word-wrap: break-word; }
-.tpc_content img { max-width: 100%; height: auto; }
-img.pic { height: auto !important; max-height: 160px; }
+img.pic { width: auto !important; height: auto !important; max-width: 100% !important; max-height: 160px; }
 
 /* 快速回帖（.k_fp） */
 .k_fp {
@@ -4601,6 +4723,29 @@ html body .k_tl_row.kfc-kfol-follow {
 						'color: #FFB366 !important;' +
 					'}' +
 					'html body .thread1 tr.kfc-kfol-follow td { background-color: #2C241B !important; }' +
+					'html body .thread1 tr.kfc-kfol-follow .kfc-thr-author a, html body .thread1 tr.kfc-kfol-follow td a.bl { color: #FFB366 !important; font-weight: bold !important; }' +
+					'html body .kfc-kfol-follow-tag { background-color: rgba(255, 143, 69, 0.22) !important; border-color: rgba(255, 143, 69, 0.55) !important; color: #FFB366 !important; }' +
+					'.k_thbody { border-color: #343A46 !important; }' +
+					'.k_thchild { background-color: #20232A !important; border-color: #343A46 !important; }' +
+					'.k_thchild td { border-color: #343A46 !important; }' +
+					'.k_thchild tr:hover td { background-color: #262A34 !important; }' +
+					'.k_thchild .b_tit4 a { color: #7BB8FF !important; }' +
+					'.k_thchild .b_tit4 a:hover { color: #FFB366 !important; background-color: #2A2F3A !important; }' +
+					'html body ul.b_tit2 a { background-color: #282C36 !important; border-color: #3E4554 !important; color: #7BB8FF !important; }' +
+					'html body ul.b_tit2 a:hover { background-color: #343B49 !important; border-color: #4D5668 !important; color: #FFB366 !important; }' +
+					'.k_thhead { background-color: transparent !important; border-color: transparent !important; }' +
+					'.k_thhead .b_tit5, .k_thfoot_guide .b_tit5 { border-color: #343A46 !important; color: #7BB8FF !important; }' +
+					'.k_thhead_desc font[color="blue"] { color: #7BB8FF !important; }' +
+					'.k_thhead_desc font[color="red"] { color: #FF7878 !important; }' +
+					'.thread1 tr:hover td { background-color: #262A34 !important; }' +
+					'.thread1 td.kfc-thr-open a.kfc-thr-open-a { color: #7BB8FF !important; }' +
+					'.thread1 td.kfc-thr-open a.kfc-thr-open-a.is-lock { color: ' + darkMuted + ' !important; }' +
+					'.thread1 td.kfc-thr-open a.kfc-thr-open-a.is-top { color: #FF6B6B !important; }' +
+					'.thread1 td.kfc-thr-stat .b_tit6 a { border-color: #343A46 !important; }' +
+					'.thread1 .kfc-thr-rep { color: #7BB8FF !important; }' +
+					'.thread1 .kfc-thr-views { color: #767E90 !important; }' +
+					'.thread1 .kfc-thr-time { color: ' + darkMuted + ' !important; }' +
+					'.thread1 .kfc-thr-time.kfc-kfol-today, .kfc-kfol-today { color: #FF4DA6 !important; font-weight: bold !important; }' +
 					'html body .k_rdfloor.kfc-kfol-follow { background-color: #26211B !important; }' +
 					'html body .k_rdfloor.kfc-kfol-follow .k_floorhead { background-color: #32281E !important; border-bottom-color: #5E452C !important; }' +
 					'.ind_op_tx b, .k_rdhead_tit, .k_prf_name, .k_prf_item b, html body .k_rdfloor .k_content,' +
@@ -4845,7 +4990,8 @@ html body .k_tl_row.kfc-kfol-follow {
 						'html body .thread1 tr.kfc-kfol-follow td:first-child {' +
 							'box-shadow: inset 3px 0 0 0 ' + followFc + ' !important;' +
 						'}' +
-						'html body .thread1 tr.kfc-kfol-follow td:nth-child(3) a {' +
+						'html body .thread1 tr.kfc-kfol-follow .kfc-thr-author a,' +
+						'html body .thread1 tr.kfc-kfol-follow td a.bl {' +
 							'color: ' + followFc + ' !important;' +
 							'font-weight: bold !important;' +
 						'}' +
@@ -5109,10 +5255,18 @@ html body .k_tl_row.kfc-kfol-follow {
 				}
 			}
 
-			// 4. 手机版顶部「快捷」菜单提前挂载（不依赖 KFOnline 开关，以便随时访问背景设置）
+			// 4. 手机版顶部「快捷」菜单提前挂载（不依赖 KFOnline 开关，以便随时访问背景设置）+ 修复帖子内小图/GIF 被宽度属性拉伸过大
 			if (isMobilePage) {
 				if (root.id === 'top_thread' || root.id === 'topmenu' || root.querySelector('#top_thread')) {
 					mountMobileFastNav();
+				}
+				if (location.pathname === '/read.php') {
+					if (root.tagName === 'IMG' && root.closest && root.closest('.k_read_content, .tpc_content')) {
+						fixMobilePostImage(root);
+					} else if (root.querySelectorAll) {
+						var mImgs = root.querySelectorAll('.k_read_content img, .tpc_content img');
+						for (var mi = 0; mi < mImgs.length; mi++) fixMobilePostImage(mImgs[mi]);
+					}
 				}
 			}
 
@@ -5197,6 +5351,18 @@ html body .k_tl_row.kfc-kfol-follow {
 				? root
 				: (root.querySelector ? root.querySelector('.kf_ils') : null);
 			if (ils) mountThemePanel(ils);
+
+			// 9. 版块列表页 (.thread1) 流式还原旧版结构（不依赖内建助手开关）
+			if (location.pathname === '/thread.php') {
+				if (root.tagName === 'TR' && root.closest && root.closest('.thread1')) {
+					restoreClassicThreadRow(root);
+				} else if (root.tagName === 'TD' && root.parentNode && root.parentNode.tagName === 'TR' && root.closest && root.closest('.thread1')) {
+					restoreClassicThreadRow(root.parentNode);
+				} else if (root.querySelectorAll) {
+					var cTrs = root.querySelectorAll('.thread1 tr');
+					for (var ct = 0; ct < cTrs.length; ct++) restoreClassicThreadRow(cTrs[ct]);
+				}
+			}
 		}
 	}
 
@@ -5986,6 +6152,22 @@ html body .k_tl_row.kfc-kfol-follow {
 		floor.dataset.kfcColored = '1';
 	}
 
+	function fixMobilePostImage(img) {
+		if (!isMobilePage || !img || img.tagName !== 'IMG' || img.dataset.kfcMobImgFixed === '1') return;
+		img.dataset.kfcMobImgFixed = '1';
+		var wAttr = (img.getAttribute('width') || '').trim();
+		var hAttr = (img.getAttribute('height') || '').trim();
+		if (wAttr && (/%$/.test(wAttr) || parseFloat(wAttr) > 120)) img.removeAttribute('width');
+		if (hAttr && (/%$/.test(hAttr) || parseFloat(hAttr) > 120)) img.removeAttribute('height');
+		if (img.style) {
+			var sw = (img.style.width || '').trim();
+			var sh = (img.style.height || '').trim();
+			if (sw && (/%$|vw$/i.test(sw) || parseFloat(sw) > 120)) img.style.removeProperty('width');
+			if (sh && (/%$|vh$/i.test(sh) || parseFloat(sh) > 120)) img.style.removeProperty('height');
+			if (img.style.minWidth) img.style.removeProperty('min-width');
+		}
+	}
+
 	function restoreMobileFloorColor(floor) {
 		if (!floor || floor.dataset.kfcColored === '1') return;
 		var color = '';
@@ -6638,16 +6820,144 @@ html body .k_tl_row.kfc-kfol-follow {
 		}
 	}
 
+	function restoreClassicThreadRow(tr) {
+		if (isMobilePage || !tr || tr.tagName !== 'TR' || tr.dataset.kfcClassicRow === '1') return true;
+		var tds = tr.children;
+		if (!tds || tds.length === 0) return false;
+
+		// 1. 顶部控制行（分页 / 发表主题 / 排列方式）：2 列且 colspan=1 + colspan=3 -> 调整为 2 + 2
+		if (tds.length === 2) {
+			var c0 = parseInt(tds[0].getAttribute('colspan') || '1', 10);
+			var c1 = parseInt(tds[1].getAttribute('colspan') || '1', 10);
+			if (c0 === 1 && c1 === 3) {
+				tds[0].setAttribute('colspan', '2');
+				tds[1].setAttribute('colspan', '2');
+			}
+			tr.dataset.kfcClassicRow = '1';
+			return true;
+		}
+
+		// 2. 4 列结构：列宽定义行 / 分隔行 / 帖子数据行
+		if (tds.length < 4) return false;
+
+		var titDiv = tds[0].querySelector('.threadtit1');
+		if (!titDiv) {
+			if (tds[0].getAttribute('width') === '550') {
+				tds[0].setAttribute('width', '36');
+				tds[1].setAttribute('width', '604');
+				tds[2].setAttribute('width', '70');
+				tds[3].setAttribute('width', '185');
+			}
+			tr.dataset.kfcClassicRow = '1';
+			return true;
+		}
+
+		var titleA = titDiv.querySelector('a[href^="read.php"]');
+		if (!titleA) return false;
+
+		var origTitleTd = tds[0];
+		var origRepTd = tds[1];
+		var origAuthorTd = tds[2];
+		var origTimeTd = tds[3];
+		var timeText = (origTimeTd.textContent || '').trim();
+		if (!timeText && document.readyState === 'loading') return false;
+
+		tr.dataset.kfcClassicRow = '1';
+
+		// A. 构造最左侧「新/锁/顶」新窗口打开列
+		var threadHref = titleA.getAttribute('href') || '#';
+		var lockDot = titDiv.querySelector('.k_lockdot');
+		var statusMark = titDiv.querySelector('.k_statusmark');
+		var statusTxt = statusMark ? statusMark.textContent.trim() : '';
+		var openLabel = '新';
+		var openClass = 'kfc-thr-open-a';
+		var openTitle = '新窗口打开';
+		if (statusTxt) {
+			openLabel = statusTxt.charAt(0);
+			openTitle = '新窗口打开（' + statusTxt + '）';
+			if (statusTxt.indexOf('顶') !== -1) openClass += ' is-top';
+			statusMark.classList.add('kfc-thr-moved-mark');
+		} else if (lockDot) {
+			openLabel = '锁';
+			openClass += ' is-lock';
+			openTitle = '新窗口打开（此帖已锁定）';
+			lockDot.classList.add('kfc-thr-moved-mark');
+		}
+		var openTd = document.createElement('td');
+		openTd.className = 'kfc-thr-open';
+		var openA = document.createElement('a');
+		openA.className = openClass;
+		openA.href = threadHref;
+		openA.target = '_blank';
+		openA.rel = 'noopener';
+		openA.title = openTitle;
+		openA.textContent = openLabel;
+		openTd.appendChild(openA);
+
+		// B. 标题列
+		origTitleTd.classList.add('kfc-thr-title');
+
+		// C. 回复 / 阅读 双行统计列（从 title="回复 X · 阅读 Y" 提取阅读数还原旧版两行显示）
+		origRepTd.classList.add('kfc-thr-stat');
+		var repA = origRepTd.querySelector('.b_tit6 a');
+		if (repA && !repA.querySelector('.kfc-thr-rep')) {
+			var repCount = (repA.textContent || '').trim();
+			var repTitle = repA.getAttribute('title') || '';
+			var vm = repTitle.match(/阅读\s*(\d+)/);
+			var viewCount = vm ? vm[1] : '';
+			repA.textContent = '';
+			var repSpan = document.createElement('span');
+			repSpan.className = 'kfc-thr-rep';
+			repSpan.textContent = repCount;
+			repA.appendChild(repSpan);
+			if (viewCount) {
+				var viewSpan = document.createElement('span');
+				viewSpan.className = 'kfc-thr-views';
+				viewSpan.textContent = viewCount;
+				repA.appendChild(viewSpan);
+			}
+			if (repTitle && repTitle.indexOf('末页') === -1) {
+				repA.title = repTitle + '（点击直达末页）';
+			}
+		}
+
+		// D. 右侧作者 / 时间双行融合列（保留高亮类，结合今日新帖粉色高亮与关注高亮）
+		origAuthorTd.classList.add('kfc-thr-meta');
+		origAuthorTd.style.textAlign = 'right';
+		var authorBox = document.createElement('div');
+		authorBox.className = 'kfc-thr-author';
+		while (origAuthorTd.firstChild) {
+			authorBox.appendChild(origAuthorTd.firstChild);
+		}
+		var timeBox = document.createElement('div');
+		timeBox.className = 'kfc-thr-time';
+		if (origTimeTd.classList.contains('kfc-kfol-today')) {
+			timeBox.classList.add('kfc-kfol-today');
+		}
+		while (origTimeTd.firstChild) {
+			timeBox.appendChild(origTimeTd.firstChild);
+		}
+		origAuthorTd.appendChild(authorBox);
+		origAuthorTd.appendChild(timeBox);
+
+		// E. 移除原第 4 列并在最左插入「新/锁/顶」列，总列数仍保持 4 列
+		tr.removeChild(origTimeTd);
+		tr.insertBefore(openTd, origTitleTd);
+		return true;
+	}
+
 	function enhanceThreadRow(tr) {
-		if (!KFOL_ENABLED || !tr || tr.dataset.kfcTrDone === '1') return;
-		// 需等待 4 列都已解析完毕（标题、回复、作者、时间）
+		if (!tr) return;
+		if (!isMobilePage && !restoreClassicThreadRow(tr)) return;
+		if (!KFOL_ENABLED || tr.dataset.kfcTrDone === '1') return;
+		// 需等待 4 列都已解析完毕
 		if (tr.children.length < 4) return;
 		var titDiv = tr.querySelector('.threadtit1');
 		if (!titDiv) return;
 		var a = titDiv.querySelector('a[href^="read.php"]');
 		if (!a) return;
 		tr.dataset.kfcTrDone = '1';
-		var authorEl = tr.querySelector('td:nth-child(3) a');
+		var authorEl = tr.querySelector('.kfc-thr-author a') || tr.querySelector('td a.bl') || tr.querySelector('td:nth-child(3) a');
 		var author = authorEl ? authorEl.textContent.trim().toLowerCase() : '';
 		var title = (a.textContent || '').toLowerCase();
 		if (author && kfolBlockedUsers.indexOf(author) !== -1) {
@@ -6670,15 +6980,15 @@ html body .k_tl_row.kfc-kfol-follow {
 			}
 		}
 		if (KFOL_CFG.highlightNewPost) {
-			var timeTd = tr.querySelector('td:nth-child(4)');
-			if (timeTd && /(分钟|小时|秒|今天|今日)/.test(timeTd.textContent)) {
-				timeTd.classList.add('kfc-kfol-today');
+			var timeEl = tr.querySelector('.kfc-thr-time') || tr.querySelector('td:nth-child(4)');
+			if (timeEl && /(分钟|小时|秒|今天|今日)/.test(timeEl.textContent)) {
+				timeEl.classList.add('kfc-kfol-today');
 			}
 		}
 		if (KFOL_CFG.fastGotoThreadPage && !titDiv.querySelector('.kfc-kfol-tpages')) {
 			var perPage = KFOL_CFG.perPageFloorNum || 20;
-			var repA = tr.querySelector('td:nth-child(2) a');
-			var repNum = repA ? parseInt(repA.textContent.replace(/[^\d]/g, ''), 10) : 0;
+			var repEl = tr.querySelector('.kfc-thr-rep') || tr.querySelector('.b_tit6 a') || tr.querySelector('td:nth-child(2) a');
+			var repNum = repEl ? parseInt(repEl.textContent.replace(/[^\d]/g, ''), 10) : 0;
 			var totalPages = Math.floor(repNum / perPage) + 1;
 			if (totalPages > 1) {
 				var baseHref = a.getAttribute('href');
@@ -8503,6 +8813,9 @@ html body .k_tl_row.kfc-kfol-follow {
 		if (isMobilePage) {
 			mountMobileFastNav();
 			mountMobilePenguinPicker();
+			if (location.pathname === '/read.php') {
+				document.querySelectorAll('.k_read_content img, .tpc_content img').forEach(fixMobilePostImage);
+			}
 		} else {
 			var g26 = document.getElementById('k_g26');
 			if (g26) enhanceGame2026(g26);
@@ -8513,6 +8826,9 @@ html body .k_tl_row.kfc-kfol-follow {
 			if (location.pathname === '/profile.php') {
 				var prfCard = document.querySelector('.k_prf');
 				if (prfCard) restoreClassicProfile(prfCard);
+			}
+			if (location.pathname === '/thread.php') {
+				document.querySelectorAll('.thread1 tr').forEach(restoreClassicThreadRow);
 			}
 		}
 		if (KFOL_ENABLED) initKFOnline();
@@ -8530,6 +8846,9 @@ html body .k_tl_row.kfc-kfol-follow {
 		if (isMobilePage) {
 			mountMobileFastNav();
 			mountMobilePenguinPicker();
+			if (location.pathname === '/read.php') {
+				document.querySelectorAll('.k_read_content img, .tpc_content img').forEach(fixMobilePostImage);
+			}
 		} else {
 			var g26 = document.getElementById('k_g26');
 			if (g26) enhanceGame2026(g26);

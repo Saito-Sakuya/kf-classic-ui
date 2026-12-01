@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         KF 绯月论坛经典旧版界面（融合 KFOnline 助手）
 // @namespace    https://bbs.kfpromax.com/
-// @version      2.2.16
+// @version      2.2.17
 // @description  还原绯月论坛电脑版与手机版经典旧版界面，支持自定义背景（兼容护眼扩展）与小游戏自动折叠；融合 KFOnline 助手常用功能，可在油猴菜单一键开关避让原版插件。
 // @author       Saito-Sakuya
 // @license      MIT
@@ -4209,6 +4209,72 @@ table.thread2, table[width="100%"][cellspacing="0"] {
 	font-size: 13px;
 }
 
+/* 物品争夺页（kf_fw_ig_*.php）手机端响应式修复 */
+div[style*="width:860px"],
+div[style*="width: 860px"] {
+	width: 100% !important;
+	max-width: 100% !important;
+}
+table.kf_fw_ig1, table.kf_fw_ig2, table.kf_fw_ig3, table.kf_fw_ig4, table.kf_fw_ig5 {
+	width: 100% !important;
+	max-width: 100% !important;
+	border-collapse: collapse;
+}
+.kf_fw_ig1 td, .kf_fw_ig3 td {
+	height: auto !important;
+	line-height: 1.55 !important;
+	padding: 6px 6px !important;
+}
+.kf_fw_ig3 td {
+	padding: 3px 2px !important;
+}
+.kf_fw_ig3 td input[type="text"] {
+	width: 100% !important;
+	min-height: 26px !important;
+	height: auto !important;
+	font-size: 11px !important;
+	line-height: 1.3 !important;
+	padding: 4px 4px !important;
+}
+.kf_fw_ig3 .indregister {
+	display: block !important;
+	float: none !important;
+	width: 100% !important;
+	height: auto !important;
+	line-height: 1.35 !important;
+	padding: 5px 4px !important;
+	font-size: 11px !important;
+	text-align: center !important;
+	white-space: normal !important;
+}
+.kf_fw_ig1 td > div:has(> a.ind01),
+.kf_fw_ig1 div[style*="height:60px"],
+.kf_fw_ig1 div[style*="height: 60px"] {
+	display: flex !important;
+	flex-wrap: wrap !important;
+	align-items: center !important;
+	justify-content: center !important;
+	gap: 4px !important;
+	height: auto !important;
+	line-height: normal !important;
+	padding: 6px 2px !important;
+}
+a.ind01 {
+	display: inline-flex !important;
+	align-items: center !important;
+	justify-content: center !important;
+	flex: 1 1 auto !important;
+	min-width: 0 !important;
+	height: auto !important;
+	min-height: 36px !important;
+	line-height: 1.3 !important;
+	padding: 6px 4px !important;
+	font-size: 11.5px !important;
+	text-align: center !important;
+	white-space: nowrap !important;
+	box-sizing: border-box !important;
+}
+
 /* ==================== M9. 手机版 KFOnline 助手组件 & 触控友好弹窗 ==================== */
 .kfc-kfol-end {
 	margin-left: auto;
@@ -4629,41 +4695,175 @@ html body .k_tl_row.kfc-kfol-follow {
 						'background-image: none !important;' +
 						'color: ' + darkTxt + ' !important;' +
 					'}' +
-					'#topmenu, #top_thread, .kfc-m-drawer, .k_midx, .index1 .indexlbtit, .index1 li.indexlbtit2,' +
-					'.k_tl_head, .k_tl_list, .k_tl_sub, .k_read_head, html body .k_read_floor, .k_fp, .k_post,' +
-					'.k_sres, .k_prof, .k_prof_cell, .k_msg_hd, .k_msg_list, .k_msg_read, .k_msg_card, .k_pf,' +
-					'.kfc-m-emoji-box, .kfc-kfol-dlg, .kfc-kfol-dlg-b, .kfc-kfol-dlg-f, .kfc-kfol-toast {' +
+					'a, a:visited { color: #7BB8FF; }' +
+					'a:hover, a:active { color: #FFB366; }' +
+					'hr, .line, .bderall, .bderlr { border-color: #343A46 !important; }' +
+					'.black { color: ' + darkTxt + ' !important; }' +
+					'font[color="blue"] { color: #7BB8FF !important; }' +
+					'.red, font[color="red"], .k_read_danger, .k_msgs_body { color: #FF7878 !important; }' +
+					'fieldset { background-color: #1B1E25 !important; border-color: #3A4150 !important; color: ' + darkTxt + ' !important; }' +
+					'fieldset legend { color: #7BB8FF !important; background-color: transparent !important; }' +
+					/* 顶部吸顶导航与抽屉菜单 */
+					'.topmenu, #topmenu, .topmenuo {' +
+						'background-color: #1C1F26 !important;' +
+						'border-color: #343A46 !important;' +
+						'color: ' + darkTxt + ' !important;' +
+					'}' +
+					'.topmenuo3 { border-right-color: #2E3440 !important; }' +
+					'.topmenuo3 a, #topmenu .topmenuo3 a { color: #7BB8FF !important; background-color: transparent !important; }' +
+					'.topmenuo3 a.kfc-m-navon { background-color: #282D38 !important; color: #FFB366 !important; }' +
+					'.topthread, #top_thread, .kfc-m-drawer {' +
+						'background-color: #1D2027 !important;' +
+						'border-color: #3A4150 !important;' +
+						'color: ' + darkTxt + ' !important;' +
+					'}' +
+					'.topthread a, .kfc-m-drawer a, .kfc-m-drawer button {' +
+						'background-color: #262A34 !important;' +
+						'border-color: #3A4150 !important;' +
+						'color: #7BB8FF !important;' +
+					'}' +
+					'.topthread a:active, .kfc-m-drawer a:active, .kfc-m-drawer button:active { background-color: #323846 !important; color: #FFB366 !important; }' +
+					'.topthread a[style*="FF6666" i] { background-color: #2E2226 !important; border-color: #5C353E !important; color: #FF8899 !important; }' +
+					'.topthread a[style*="ff0000" i] { background-color: #321F26 !important; border-color: #6B3242 !important; color: #FF7B7B !important; }' +
+					'.topthread a[style*="999999"] { background-color: #22262E !important; border-color: #343A46 !important; color: ' + darkMuted + ' !important; }' +
+					'.kfc-m-drawer .kfc-m-close { background-color: #282D38 !important; border-color: #3E4554 !important; color: #7BB8FF !important; }' +
+					'.kfc-m-drawer .kfc-m-accent { background-color: #1E2E22 !important; border-color: #3D6B44 !important; color: #6EDB7C !important; }' +
+					/* 主卡片与通用表格容器 */
+					'.t, .t1, .t2, .t3, .b_div, table.index1, table.thread1, table.log1, table.reg1, .menu,' +
+					'.indfield td, .indbox0, .indbox2, .indbox4, .indbox3, .indbox6,' +
+					'.k_midx, .index1 .indexlbtit, .index1 li.indexlbtit2,' +
+					'.k_tl_head, .k_tl_list, .k_tl_sub, .k_read_head, html body .k_read_floor, .readtext,' +
+					'.k_fp, .k_post, #smiliebox, .kfc-m-emoji-box, .k_sres, .k_prof, .k_prof_cell,' +
+					'.k_msg_hd, .k_msg_list, .k_msg_read, .k_msg_card, .k_pf, .k_msgs,' +
+					'.kfc-kfol-dlg, .kfc-kfol-dlg-b, .kfc-kfol-dlg-f, .kfc-kfol-toast, .kfc-kfol-mqbar {' +
 						'background-color: #20232A !important;' +
 						'border-color: #343A46 !important;' +
 						'color: ' + darkTxt + ' !important;' +
 					'}' +
-					'.kfc-kfol-dlg-b fieldset { background-color: #1B1E25 !important; border-color: #3A4150 !important; color: ' + darkTxt + ' !important; }' +
-					'.kfc-kfol-dlg-b legend { color: #7BB8FF !important; background-color: transparent !important; }' +
-					'#topmenu .topmenuo3 a, .kfc-m-drawer a, .kfc-m-drawer button, .k_midx_t, .k_tl_tit a,' +
-					'.k_read_content a, .k_prof_act, .k_msg_tab, .k_pf_tab, a.abtn, .pages a {' +
-						'color: #7BB8FF !important;' +
+					'html body .k_read_floor { border-color: var(--kfc-floor-color, #343A46) !important; box-shadow: none !important; }' +
+					'tr.f_one td, .f_one, .f_two, td.y-style, .thread1 td, .log1 td, .reg1 td, .thread2 td,' +
+					'.k_tl_row, .k_tl_subrow, .k_sres_row, .k_msg_row, .k_pf_tbl tr {' +
+						'background-color: #20232A !important;' +
+						'border-color: #2F3542 !important;' +
+						'color: ' + darkTxt + ' !important;' +
 					'}' +
-					'.k_read_bar, .k_tl_subhd, .kfc-m-drawer-hd, .kfc-kfol-dlg-h, .k_mft {' +
+					/* 首页信息块与顶条 */
+					'.indbox0_1, .indbox0_2, .indbox0_3 { background-color: #2B2029 !important; border-color: #4D3248 !important; color: #FF82BF !important; }' +
+					'.indbox1, .k_tl_actmain, .pages b, .k_prof_mark_lv, .k_prof_act_main, .k_msg_tab_on, .k_msg_act_main, .k_pf_tab_on {' +
+						'background-color: #3B4268 !important; border-color: #4C5682 !important; color: #FFFFFF !important;' +
+					'}' +
+					'.indbox5 { background-color: #2B2029 !important; border-color: #6B3654 !important; color: #FF78B8 !important; }' +
+					/* 次级表头 / 工具栏 / 分隔带 */
+					'tr.h, td.h, .h, .k_read_bar, .readlou, .k_tl_subhd, .k_tl_top, .k_tl_gap,' +
+					'.k_sres_top, .k_msg_ops, .k_msg_tip, .k_pf_tbl tr.k_pf_pg td,' +
+					'.kfc-m-drawer-hd, .kfc-kfol-dlg-h, .k_mft {' +
 						'background-color: #262A33 !important;' +
 						'border-color: #343A46 !important;' +
 						'color: ' + darkTxt + ' !important;' +
 					'}' +
+					/* 帖子阅读页标题、正文、引用、标签、多引与楼层细节 */
+					'html body .k_read_tit, html body .k_read_cnt b, html body .k_read_content, html body .tpc_content,' +
+					'.k_prof_name, .k_prof_v, .k_prof_sig, .k_msg_read_name, .k_msg_read_tit, .k_pf_tbl td {' +
+						'color: ' + darkTxt + ' !important;' +
+					'}' +
+					'.k_read_uname { color: var(--kfc-floor-color, #7BB8FF); }' +
+					'.k_read_meta, .k_read_user, .readidms, .kfc-m-goto, .k_ed_bar, .kfc-m-emoji-grid, .k_msg_read_tit {' +
+						'border-color: #343A46 !important;' +
+					'}' +
+					'.k_read_face img, .readidmstop img, .k_prof_ava img, .log1 img[name="useravatars"] { border-color: #3E4554 !important; background-color: #1B1E25 !important; }' +
+					'.k_read_fname, .kfc-kfol-mq-chk, .k_tl_subtag, .k_sres_f, .k_prof_mark, .k_msg_read_k, .katt_lab,' +
+					'.kfc-kfol-copycode, .kfc-kfol-memo, .kfc-kfol-end, .kfc-kfol-tpages a, .kfc-m-emoji-more,' +
+					'.b_tit5 a, a.abtn, .pages a, .k_prof_act, .k_msg_tab, .k_msg_tab_write, .k_msg_act,' +
+					'.k_pf_tab, .k_pf_act, .katt_btns a, .k_att_ops a {' +
+						'background-color: #282D38 !important;' +
+						'border-color: #3E4554 !important;' +
+						'color: #7BB8FF !important;' +
+					'}' +
+					'.kfc-kfol-mq-chk { color: ' + darkTxt + ' !important; }' +
+					'.k_read_floormenu { background-color: #22262F !important; border-bottom-color: #343A46 !important; }' +
+					'.k_read_floormenu a, .readcza { background-color: #2B303C !important; color: ' + darkTxt + ' !important; }' +
+					'.k_read_hidden, .k_prof_ban, .k_prof_act.kfc-prf-blocked, .kfc-prf-tag-blocked,' +
+					'.k_msg_full, .k_msg_tab_clear, .k_pf_act_red {' +
+						'background-color: #2E1F23 !important; border-color: #5C323B !important; color: #FF7B7B !important;' +
+					'}' +
+					'.k_prof_act.kfc-prf-followed, .kfc-prf-tag-followed, .k_pf_st_done {' +
+						'background-color: #1E2E22 !important; border-color: #3D6B44 !important; color: #6EDB7C !important;' +
+					'}' +
+					'.k_pf_st_new { background-color: #2E202B !important; border-color: #6B3654 !important; color: #FF78B8 !important; }' +
+					'.k_prof_grid { background-color: #343A46 !important; border-color: #343A46 !important; }' +
+					'.k_msg_bar { background-color: #2B303B !important; border-color: #3E4554 !important; }' +
+					'.k_att_row, .katt_row, .read_fds, .code, .kfc-kfol-dlg-b fieldset {' +
+						'background-color: #1B1E25 !important;' +
+						'border-color: #3A4150 !important;' +
+						'color: ' + darkTxt + ' !important;' +
+					'}' +
+					'.read_fds legend, .kfc-kfol-dlg-b legend { color: #7BB8FF !important; background-color: transparent !important; }' +
+					/* 链接色与主按钮 */
+					'.k_midx_t, .index1 .indexlbtit a, .index1 li.indexlbtit2 a, .k_tl_name, .k_tl_tit, .k_tl_tit a,' +
+					'.k_tl_subname, .k_read_content a, .tpc_content a, .k_msg_edit, .k_ft_mail {' +
+						'color: #7BB8FF !important;' +
+					'}' +
+					'.k_fp_btn { background-color: #2E6B47 !important; border-color: #3D885B !important; color: #FFFFFF !important; }' +
+					/* 表单输入与按钮 */
 					'input:not([type]), input[type="text"], input[type="search"], input[type="url"], input[type="email"],' +
-					'input[type="password"], input[type="number"], input[type="color"], textarea, select,' +
-					'[contenteditable="true"], .kfc-m-emoji-btn, .kfc-mini-btn, .k_read_opbtn, .k_tl_act,' +
-					'input[type="submit"], input[type="button"], button:not(.kfc-preset-btn):not(.kfc-preset-del):not(.kfc-preset-add) {' +
+					'input[type="password"], input[type="number"], input[type="tel"], input[type="color"], textarea, select,' +
+					'[contenteditable="true"], .kfc-m-emoji-btn, .kfc-mini-btn, .k_read_opbtn, .k_tl_act, .k_ed_btn,' +
+					'.kfc-m-goto button, input[type="submit"]:not(.k_fp_btn), input[type="button"],' +
+					'button:not(.kfc-preset-btn):not(.kfc-preset-del):not(.kfc-preset-add) {' +
 						'background-color: #282C36 !important;' +
 						'border-color: #3E4554 !important;' +
 						'color: ' + darkTxt + ' !important;' +
 					'}' +
-					'blockquote, .blockquote { background-color: #262A33 !important; border-color: #3E4554 !important; color: ' + darkMuted + ' !important; }' +
-					'.k_midx_m, .k_tl_meta, .k_read_time, .k_prof_sub, .k_prof_k, .kfc-custom-tip, .kfc-kfol-opt, .kfc-kfol-inp-row label, .kfc-custom-row label, .kfc-custom-val, .kfc-color-hex { color: ' + darkMuted + ' !important; }' +
+					'.kfc-mini-btn.kfc-primary, .k_tl_sbtn, .indloginm { background-color: #2E5D75 !important; border-color: #3E7794 !important; color: #FFFFFF !important; }' +
+					'blockquote, .blockquote, .k_read_content blockquote { background-color: #1B1E25 !important; border-color: #3E4554 !important; border-left-color: #6B78C4 !important; color: ' + darkMuted + ' !important; }' +
+					/* 辅助弱化文字 */
+					'.t3, .k_midx_m, .k_midx_m i, .k_tl_guide, .k_tl_meta, .k_tl_time, .k_read_time, .k_read_lv,' +
+					'.k_read_cnt, .k_read_marks li, .k_prof_sub, .k_prof_k, .k_prof_extra, .k_msg_use, .k_msg_radio,' +
+					'.k_msg_label, .k_msg_save, .k_msg_tip, .k_post_forum, .k_post_hint, .k_post_label,' +
+					'.kfc-m-emoji-lbl, .k_pf_tbl td:nth-child(3), .k_pf_tbl td.k_pf_td_l, .k_ft,' +
+					'.kfc-m-goto, .kfc-custom-tip, .kfc-kfol-opt, .kfc-kfol-inp-row label, .kfc-custom-row label,' +
+					'.kfc-custom-val, .kfc-color-hex, .kfc-kfol-dlg-b div[style*="color:#777"], .kfc-kfol-dlg-b span[style*="color:#888"], #kfc-kfol-import-msg {' +
+						'color: ' + darkMuted + ' !important;' +
+					'}' +
+					'.k_ft { border-top-color: #343A46 !important; }' +
+					/* 正文内写死黑字兜底反色 */
 					'html body .k_read_content font[color="black"], html body .k_read_content [style*="color:#000"], html body .k_read_content [style*="color: #000"],' +
 					'html body .k_read_content [style*="color:#111"], html body .k_read_content [style*="color:#222"], html body .k_read_content [style*="color:#333"],' +
-					'html body .k_read_content [style*="rgb(0, 0, 0)"], html body .k_read_content [style*="rgb(0,0,0)"] { color: ' + darkTxt + ' !important; }' +
+					'html body .k_read_content [style*="rgb(0, 0, 0)"], html body .k_read_content [style*="rgb(0,0,0)"],' +
+					'html body .tpc_content font[color="black"], html body .tpc_content [style*="color:#000"], html body .tpc_content [style*="color: #000"],' +
+					'html body .tpc_content [style*="rgb(0, 0, 0)"], html body .tpc_content [style*="rgb(0,0,0)"] { color: ' + darkTxt + ' !important; }' +
+					/* 关注高亮与今日新帖高亮 */
+					'.kfc-kfol-today { color: #FF4DA6 !important; font-weight: bold !important; }' +
+					'html body .kfc-kfol-follow-tag { background-color: rgba(255, 143, 69, 0.22) !important; border-color: rgba(255, 143, 69, 0.55) !important; color: #FFB366 !important; }' +
 					'html body .k_read_floor.kfc-kfol-follow, html body .k_midx.kfc-kfol-follow, html body .k_tl_row.kfc-kfol-follow {' +
 						'background-color: #2B241B !important;' +
 					'}' +
+					'html body .k_read_floor.kfc-kfol-follow .k_read_bar { background-color: #32281E !important; border-bottom-color: #5E452C !important; }' +
+					/* 物品争夺页（kf_fw_ig_*.php）移动端暗黑适配 */
+					'.kf_fw_ig1, .kf_fw_ig2, .kf_fw_ig3, .kf_fw_ig4, .kf_fw_ig5, .kf_fw_ig1 td, .kf_fw_ig2 td, .kf_fw_ig3 td, .kf_fw_ig4 td, .kf_fw_ig5 td, #boxtext {' +
+						'background-color: #20232A !important; border-color: #343A46 !important; color: ' + darkTxt + ' !important;' +
+					'}' +
+					'.kf_fw_ig_title1, .kf_fw_ig_title4 { background-color: #2B3350 !important; color: #E2E8F8 !important; border-color: #3A4468 !important; }' +
+					'.kf_fw_ig_title2, .kf_fw_ig_title3 { background-color: #1D2027 !important; border-color: #343A46 !important; color: ' + darkMuted + ' !important; }' +
+					'.kf_fw_ig_title2 a, .kf_fw_ig_title3 a, .kf_fw_ig1 a:not(.indregister):not(.ind01):not(.kfc-box-all), .kf_fw_ig2 a, .kf_fw_ig4 a, a[href^="mailto:"] { color: #7BB8FF !important; }' +
+					'.kf_fw_ig_title2 a[style*="ff0000" i], .kf_fw_ig3 span[style*="ff0000" i] { color: #FF7B7B !important; }' +
+					'.kf_fw_ig1 span[style*="0000FF" i], .kf_fw_ig1 span[style*="0000CC" i], .kf_fw_ig3 span[style*="0000FF" i], .kf_fw_ig4 span[style*="0000FF" i] { color: #7BB8FF !important; }' +
+					'.kf_fw_ig1 span[style*="009900" i] { color: #6EDB7C !important; }' +
+					'a.ind01, .kf_fw_boxa a { background-color: #282D38 !important; border-color: #465068 !important; color: #7BB8FF !important; }' +
+					'a.ind01:active, .kf_fw_boxa a:active { background-color: #343B49 !important; color: #FFB366 !important; }' +
+					'.kf_fw_ig1 td[style*="F3F3F3" i], #pk_text_div { background-color: #1A1D24 !important; }' +
+					'.pk_log_g { background-color: #3E2747 !important; color: #F2C8FF !important; }' +
+					'.pk_log_i { background-color: #452F22 !important; color: #FFD2B3 !important; }' +
+					'.pk_log_u { background-color: #47242A !important; color: #FFC0C6 !important; }' +
+					'.pk_log_v { background-color: #1E5B3A !important; color: #FFFFFF !important; }' +
+					'.pk_log_f { background-color: #7A2922 !important; color: #FFFFFF !important; }' +
+					'.pk_log_left { background-color: #3C2428 !important; color: #FFD2D6 !important; box-shadow: none !important; }' +
+					'.pk_log_right { background-color: #252C42 !important; color: #C9DAFF !important; box-shadow: none !important; }' +
+					'.pk_log_center { background-color: #203828 !important; color: #B8F0C4 !important; box-shadow: none !important; }' +
+					'.kfc-mybp-bar, .kfc-mybp-sum { background-color: #242834 !important; border-color: #3A4150 !important; color: ' + darkTxt + ' !important; }' +
+					'.kfc-mybp-log { background-color: #1A1D24 !important; border-color: #343A46 !important; color: ' + darkTxt + ' !important; }' +
+					'.kfc-box-act { color: #7BB8FF !important; }' +
+					'.kfc-box-act.kfc-box-all { color: #FFB366 !important; }' +
 					darkImgCss
 				);
 			} else {
@@ -4839,6 +5039,13 @@ html body .k_tl_row.kfc-kfol-follow {
 					'.kfc-mybp-log-line { border-bottom-color: #2C313E !important; }' +
 					'.kfc-box-act { color: #7BB8FF !important; }' +
 					'.kfc-box-act.kfc-box-all { color: #FFB366 !important; }' +
+					'a.ind01, .kf_fw_boxa a { background-color: #282D38 !important; border-color: #465068 !important; color: #7BB8FF !important; }' +
+					'.kf_fw_ig1 td[style*="F3F3F3" i], #pk_text_div { background-color: #1A1D24 !important; }' +
+					'.pk_log_g { background-color: #3E2747 !important; color: #F2C8FF !important; }' +
+					'.pk_log_i { background-color: #452F22 !important; color: #FFD2B3 !important; }' +
+					'.pk_log_u { background-color: #47242A !important; color: #FFC0C6 !important; }' +
+					'.pk_log_v { background-color: #1E5B3A !important; color: #FFFFFF !important; }' +
+					'.pk_log_f { background-color: #7A2922 !important; color: #FFFFFF !important; }' +
 					darkImgCss
 				);
 			}

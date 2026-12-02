@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         KF 绯月论坛经典旧版界面（融合 KFOnline 助手）
 // @namespace    https://bbs.kfpromax.com/
-// @version      2.2.18
+// @version      2.2.19
 // @description  还原绯月论坛电脑版与手机版经典旧版界面，支持自定义背景（兼容护眼扩展）与小游戏自动折叠；融合 KFOnline 助手常用功能，可在油猴菜单一键开关避让原版插件。
 // @author       Saito-Sakuya
 // @license      MIT
@@ -4685,6 +4685,37 @@ html body .k_tl_row.kfc-kfol-follow {
 					(darkImgHover ? (darkImgSel.replace(/,/g, ':hover,') + ':hover { filter: brightness(1) !important; }') : '')
 				)
 				: '';
+			/* PHPWind refreshto 独立跳转提示页（如发帖完毕自动跳转页，无导航栏、带 meta refresh 或 #F4FBFF 浅蓝提示框） */
+			var darkRefreshCss =
+				'html:has(meta[http-equiv="refresh" i]) body div:not(#alldiv),' +
+				'html:has(meta[http-equiv="refresh" i]) body table,' +
+				'html:has(meta[http-equiv="refresh" i]) body td,' +
+				'html:has(meta[http-equiv="refresh" i]) body th,' +
+				'html body:not(:has(.topmenuo)):not(:has(#topmenu)):not(:has(.k_midx)):not(:has(.k_read_floor)) div:not(#alldiv),' +
+				'html body:not(:has(.topmenuo)):not(:has(#topmenu)):not(:has(.k_midx)):not(:has(.k_read_floor)) table,' +
+				'html body:not(:has(.topmenuo)):not(:has(#topmenu)):not(:has(.k_midx)):not(:has(.k_read_floor)) td,' +
+				'html body:not(:has(.topmenuo)):not(:has(#topmenu)):not(:has(.k_midx)):not(:has(.k_read_floor)) th,' +
+				'.tips, .d_m,' +
+				'[style*="f4fbff" i], [style*="f7fbff" i], [style*="f2f8ff" i], [style*="eaf4ff" i],' +
+				'[bgcolor="#f4fbff" i], [bgcolor="#f7fbff" i], [bgcolor="#ffffff" i], [bgcolor="#fff" i], [bgcolor="white" i] {' +
+					'background: #20232A !important;' +
+					'background-color: #20232A !important;' +
+					'border-color: #3D4556 !important;' +
+					'color: ' + darkTxt + ' !important;' +
+				'}' +
+				'html:has(meta[http-equiv="refresh" i]) body center,' +
+				'html body:not(:has(.topmenuo)):not(:has(#topmenu)):not(:has(.k_midx)):not(:has(.k_read_floor)) center {' +
+					'background: transparent !important;' +
+					'background-color: transparent !important;' +
+				'}' +
+				'html:has(meta[http-equiv="refresh" i]) body a,' +
+				'html body:not(:has(.topmenuo)):not(:has(#topmenu)):not(:has(.k_midx)):not(:has(.k_read_floor)) a {' +
+					'color: #7BB8FF !important;' +
+				'}' +
+				'html:has(meta[http-equiv="refresh" i]) body a:hover,' +
+				'html body:not(:has(.topmenuo)):not(:has(#topmenu)):not(:has(.k_midx)):not(:has(.k_read_floor)) a:hover {' +
+					'color: #FFB366 !important;' +
+				'}';
 
 			if (isMobilePage) {
 				css.push(
@@ -4872,6 +4903,7 @@ html body .k_tl_row.kfc-kfol-follow {
 					'font[color="green" i], font[color="#008000" i], font[color="#009900" i], font[color="#006600" i], font[color="#008800" i], font[color="darkgreen" i], font[color="#2e7d32" i] { color: #6EDB7C !important; }' +
 					'font[color="#996600" i], font[color="#cc6600" i], font[color="#804000" i], font[color="brown" i] { color: #FFB86C !important; }' +
 					'font[color="black" i], font[color="#000000" i], font[color="#000" i], font[color="#333333" i], font[color="#333" i] { color: ' + darkTxt + ' !important; }' +
+					darkRefreshCss +
 					darkImgCss
 				);
 			} else {
@@ -5232,6 +5264,7 @@ html body .k_tl_row.kfc-kfol-follow {
 					'.pk_log_u { background-color: #47242A !important; color: #FFC0C6 !important; }' +
 					'.pk_log_v { background-color: #1E5B3A !important; color: #FFFFFF !important; }' +
 					'.pk_log_f { background-color: #7A2922 !important; color: #FFFFFF !important; }' +
+					darkRefreshCss +
 					darkImgCss
 				);
 			}

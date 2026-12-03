@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         KF 绯月论坛经典旧版界面（融合 KFOnline 助手）
 // @namespace    https://bbs.kfpromax.com/
-// @version      2.2.19
+// @version      2.3.0
 // @description  还原绯月论坛电脑版与手机版经典旧版界面，支持自定义背景（兼容护眼扩展）与小游戏自动折叠；融合 KFOnline 助手常用功能，可在油猴菜单一键开关避让原版插件。
 // @author       Saito-Sakuya
 // @license      MIT
@@ -138,13 +138,31 @@
 
 	var CURRENT_THEME = loadTheme();
 
+	/* 脚本版本与本次更新日志（右上角更新提示弹窗） */
+	var SCRIPT_VERSION = '2.3.0';
+	var LAST_VER_STORAGE_KEY = 'kf_classic_last_ver_v1';
+	var CURRENT_CHANGELOG = [
+		'物品争夺全套补全：盒子一键多选全开并串联「自动熔炼/使用/出售」一条龙；装备无用从属性灰显、备注防误熔、排序/最终加成、翻批熔炼；道具翻批使用/出售；争夺首页经验差、配点方案与无刷新保存、快捷换装、日志统计；光环/商店批量与排行直达。',
+		'自助评分与发帖护栏：评分标题体积错标高亮与提交警告、负倒计时自动刷新；提交发帖自动本地备份正文（一键恢复）、自动修复引用不配对 BBCode、关键词格式校验。',
+		'阅读、短消息与实用工具：帖子页新增「楼层统计 / 批量买帖 / 购买记录存档」；短消息新增「全选未读 / 全选系统 / 反选」与银行直达；贡献银行支持批量转账；首页神秘等级升级与排名变动提醒。',
+		'屏蔽规则升级：支持正则（/词A.*词B/i）与按版块过滤（@fid:5,56 / @!fid:16），并自动屏蔽黑名单用户的被 @ 提醒与排行/关键词用户名直达资料页。',
+		'新增右上角版本更新日志弹窗（可随时关闭/重开），全面适配桌面/手机双端与暗黑模式。'
+	];
+
 	/* KFOnline 助手子功能配置 */
 	var KFOL_STORAGE_KEY = 'kf_classic_kfol_cfg_v1';
 	var DEFAULT_KFOL_CFG = {
 		navBarAlwaysTop: true,         // 顶部导航栏滚动吸顶
 		fastNavMenu: true,             // 顶部快捷导航菜单（含神秘奖励/咕咕镇/迎新档案等）
 		autoDailyBonus: false,         // 自动领取每日神秘奖励（每天一次，默认关闭可手动开启）
-		batchOpenBox: true,            // 争夺奖励「我的物品」盒子批量打开
+		batchOpenBox: true,            // 物品争夺全套增强（开盒/熔炼/出售/配点/光环/商店/排行）
+		igAlwaysOpenPoint: false,      // 争夺首页默认展开个人属性与配点区
+		selfRateEnhance: true,         // 自助评分体积错标高亮/警告与负倒计时自动刷新
+		autoBackupPost: true,          // 发帖自动备份正文、引用 BBCode 清理与关键词校验
+		blockUserAtTips: true,         // 屏蔽黑名单用户的被 @ 提醒
+		saveBuyThreadLog: true,        // 购买帖子自动记录历史并支持批量买帖/楼层统计
+		smLevelRankAlert: true,        // 首页神秘等级升级与神秘系数排名变动提醒
+		showUpdateNotice: true,        // 版本更新后右上角弹窗提示更新日志
 		homeFastGotoEnd: true,         // 首页帖子旁显示直达末页链接
 		highlightNewPost: true,        // 版块页高亮今日新帖时间
 		fastGotoThreadPage: true,      // 版块页长帖显示快捷页码链接
@@ -192,6 +210,7 @@
 	var KFOL_CFG = loadKfolCfg();
 	var openKfolDialogRef = null;
 	var openThemeDialogRef = null;
+	var openUpdateNoticeRef = null;
 
 	/* 自动检测当前是否为手机版页面（document-start 按 UA 预判，<head> 解析时按样式表自动纠偏，零闪烁） */
 	var IS_MOBILE_UA = /Android|iPhone|iPod|Mobile|Windows Phone|HarmonyOS|Opera Mini|BlackBerry|webOS/i.test(navigator.userAgent || '');
@@ -236,6 +255,11 @@
 				}
 			});
 		}
+		GM_registerMenuCommand('📋 查看 v' + SCRIPT_VERSION + ' 更新日志', function () {
+			if (typeof openUpdateNoticeRef === 'function') {
+				openUpdateNoticeRef(true);
+			}
+		});
 	}
 
 	if (!ENABLED) return;
@@ -2841,6 +2865,400 @@ html body .thread1 tr.kfc-kfol-follow td a.bl {
 	color: #CC3300;
 	font-weight: bold;
 }
+/* 物品争夺全套助手 UI（我的物品 / 争夺首页 / 光环 / 商店 / 排行） */
+.kfc-ig-bar {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 6px 8px;
+	padding: 6px 10px;
+	background: #F6F6FF;
+	border: 1px solid #9999FF;
+	border-top: none;
+	font-size: 12px;
+	line-height: 20px;
+	text-align: left;
+	box-sizing: border-box;
+}
+.kfc-ig-bar label {
+	color: #333333;
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+}
+.kfc-ig-bar input[type="number"],
+.kfc-ig-bar select {
+	height: 22px;
+	padding: 0 5px;
+	border: 1px solid #9191FF;
+	background: #FFFFFF;
+	color: #151515;
+	font-size: 12px;
+	box-sizing: border-box;
+}
+.kfc-ig-bar input[type="number"] {
+	width: 58px;
+}
+.kfc-ig-danger {
+	color: #CC2222 !important;
+	border-color: #E08888 !important;
+}
+.kfc-ig-danger:hover {
+	background: #FFEAEA !important;
+	border-color: #CC2222 !important;
+}
+.kfc-ig-chk {
+	margin-right: 4px;
+	vertical-align: middle;
+	cursor: pointer;
+}
+.kfc-arm-equipped td {
+	background-color: #EEF2FF !important;
+}
+.kfc-arm-badge {
+	display: inline-block;
+	padding: 0 5px;
+	margin-right: 4px;
+	font-size: 11px;
+	line-height: 17px;
+	border-radius: 2px;
+	background: #DDE6FF;
+	color: #2040AA;
+	font-weight: bold;
+}
+.kfc-arm-id {
+	color: #888888;
+	font-size: 11px;
+	font-style: normal;
+	margin-right: 4px;
+}
+.kfc-arm-score {
+	display: inline-block;
+	padding: 0 4px;
+	margin-left: 5px;
+	font-size: 11px;
+	line-height: 16px;
+	border: 1px solid #CCCCEE;
+	background: #F5F7FF;
+	color: #336699;
+	border-radius: 2px;
+}
+.kfc-arm-score.is-good {
+	border-color: #66BB6A;
+	background: #EEFFEE;
+	color: #1B7A24;
+	font-weight: bold;
+}
+.kfc-arm-memo {
+	display: inline-block;
+	padding: 0 5px;
+	margin-left: 5px;
+	font-size: 11px;
+	line-height: 16px;
+	border: 1px solid #FFCC80;
+	background: #FFF6E8;
+	color: #B85A00;
+	border-radius: 2px;
+}
+.kfc-arm-memo-btn {
+	margin-left: 5px;
+	font-size: 11px;
+	color: #666699 !important;
+	cursor: pointer;
+}
+.kfc-arm-useless {
+	color: #AAAAAA !important;
+	text-decoration: line-through;
+}
+.kfc-arm-final {
+	display: block;
+	margin-top: 3px;
+	padding: 2px 6px;
+	background: #FFFBF0;
+	border-left: 3px solid #FF8F45;
+	color: #7A4400;
+	font-size: 12px;
+}
+.kfc-item-lv {
+	display: inline-block;
+	margin-right: 5px;
+	padding: 0 4px;
+	font-size: 11px;
+	line-height: 16px;
+	border: 1px solid #D0D4E8;
+	background: #F4F5FB;
+	color: #556080;
+	border-radius: 2px;
+}
+.kf_fw_ig3 td:has(.kfc-ig-expdiff) {
+	white-space: nowrap;
+}
+.kf_fw_ig3 td:has(.kfc-ig-expdiff) input[type="text"] {
+	width: calc(100% - 46px) !important;
+	min-width: 110px;
+	box-sizing: border-box;
+}
+.kfc-ig-expdiff {
+	margin-left: 4px;
+	font-size: 11px;
+	color: #008800;
+	white-space: nowrap;
+}
+.kfc-ig-ptbar {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 6px 8px;
+	padding: 6px 8px;
+	background: #F6F6FF;
+	font-size: 12px;
+	line-height: 22px;
+}
+.kfc-ig-ptsum {
+	font-weight: bold;
+	color: #224488;
+	margin-right: 4px;
+}
+.kfc-ig-ptsum.is-over {
+	color: #DD2222;
+}
+.kfc-ig-ptprev {
+	margin-left: 8px;
+	font-size: 12px;
+	color: #336699;
+}
+.kfc-ig-qswap {
+	margin-top: 6px;
+	padding: 6px 8px;
+	background: #FFFBF4;
+	border: 1px dashed #CCCCFF;
+	font-size: 12px;
+	line-height: 20px;
+}
+.kfc-ig-qswap-row {
+	display: flex;
+	align-items: flex-start;
+	gap: 8px;
+	padding: 4px 0;
+	border-bottom: 1px dotted #DDDDFF;
+}
+.kfc-ig-qswap-row:last-child {
+	border-bottom: none;
+}
+.kfc-ig-pkme td {
+	background-color: #FFF4E5 !important;
+	font-weight: bold !important;
+}
+.kfc-ig-mat {
+	list-style: none;
+	margin: 6px 0;
+	padding: 0;
+}
+.kfc-ig-mat li {
+	padding: 4px 0;
+	border-bottom: 1px dotted #E0E0F0;
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 6px 10px;
+}
+.kfc-ig-mat li:last-child {
+	border-bottom: none;
+}
+.kfc-ig-mat-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 6px 10px;
+	margin: 6px 0;
+}
+.kfc-ig-mat-grid label,
+.kfc-ig-mat label {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	cursor: pointer;
+}
+.kfc-ig-reswrap {
+	margin-top: 4px;
+}
+.kfc-ig-shop-info {
+	margin-left: 8px;
+	font-size: 12px;
+	font-weight: normal;
+}
+.kfc-ig-logbar {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px;
+	padding: 5px 10px;
+	background: #F6F6FF;
+	border-bottom: 1px solid #CCCCFF;
+	font-size: 12px;
+	color: #333366;
+}
+/* 右上角版本更新日志提示卡片 */
+.kfc-upd-card {
+	position: fixed;
+	top: 52px;
+	right: 16px;
+	z-index: 10005;
+	width: 392px;
+	max-width: calc(100vw - 24px);
+	background: #FFFBF4;
+	border: 2px solid #9191FF;
+	box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
+	color: #151515;
+	font-size: 12px;
+	line-height: 1.55;
+	box-sizing: border-box;
+	text-align: left;
+}
+.kfc-upd-h {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 7px 10px;
+	background: #EEEEFE;
+	border-bottom: 1px solid #CCCCFF;
+	color: #224499;
+	font-weight: bold;
+	font-size: 13px;
+}
+.kfc-upd-x {
+	background: transparent;
+	border: 1px solid transparent;
+	color: #666699;
+	font-size: 15px;
+	line-height: 1;
+	padding: 2px 6px;
+	cursor: pointer;
+}
+.kfc-upd-x:hover {
+	color: #CC2222;
+	background: #FFFFFF;
+	border-color: #CCCCFF;
+}
+.kfc-upd-b {
+	padding: 8px 12px;
+	max-height: 400px;
+	overflow-y: auto;
+}
+.kfc-upd-list {
+	margin: 0;
+	padding-left: 16px;
+}
+.kfc-upd-list li {
+	margin-bottom: 5px;
+	color: #222222;
+}
+.kfc-upd-list li:last-child {
+	margin-bottom: 0;
+}
+.kfc-upd-f {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 6px 10px;
+	background: #F6F6FF;
+	border-top: 1px solid #DDDDFF;
+}
+.kfc-upd-f label {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	color: #555555;
+	cursor: pointer;
+	user-select: none;
+}
+/* 自助评分 / 发帖护栏 / 读帖工具 / 银行批量转账 样式 */
+.kfc-rate-err {
+	color: #DD2222 !important;
+	font-weight: bold !important;
+}
+.kfc-rate-warn {
+	color: #D97706 !important;
+	font-weight: bold !important;
+}
+.kfc-rate-badge {
+	display: inline-block;
+	margin-left: 4px;
+	padding: 0 4px;
+	font-size: 11px;
+	line-height: 16px;
+	border-radius: 2px;
+	background: #FFEAEA;
+	border: 1px solid #F5A0A0;
+	color: #CC2222;
+}
+.kfc-rate-badge.is-warn {
+	background: #FFF6E5;
+	border-color: #F5C67A;
+	color: #B45309;
+}
+.kfc-post-helper {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin-top: 6px;
+	padding: 5px 8px;
+	background: #F6F6FF;
+	border: 1px dashed #CCCCFF;
+	font-size: 12px;
+	color: #444466;
+}
+.kfc-kw-warn {
+	margin-top: 4px;
+	font-size: 12px;
+	color: #CC3300;
+	line-height: 1.5;
+}
+.kfc-read-tools {
+	display: inline-flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 4px;
+	margin-left: 6px;
+	vertical-align: middle;
+}
+.kfc-bank-batch {
+	margin-top: 14px;
+	padding: 12px 14px;
+	background: #F6F6FF;
+	border: 1px solid #CCCCFF;
+	border-radius: 4px;
+	font-size: 12px;
+	line-height: 1.6;
+}
+.kfc-bank-batch textarea {
+	width: 100%;
+	box-sizing: border-box;
+	margin: 6px 0;
+	padding: 6px 8px;
+	border: 1px solid #9999CC;
+	background: #FFFFFF;
+	color: #151515;
+	font-family: Consolas, Menlo, monospace;
+	font-size: 12px;
+}
+.kfc-stat-tbl {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 12px;
+	margin-top: 6px;
+}
+.kfc-stat-tbl th, .kfc-stat-tbl td {
+	border: 1px solid #DDDDFF;
+	padding: 4px 6px;
+	text-align: left;
+}
+.kfc-stat-tbl th {
+	background: #F2F2FF;
+	color: #224488;
+}
 /* 经典风格 KFOnline 助手设置弹窗 */
 .kfc-kfol-mask {
 	position: fixed;
@@ -4220,16 +4638,40 @@ table.kf_fw_ig1, table.kf_fw_ig2, table.kf_fw_ig3, table.kf_fw_ig4, table.kf_fw_
 	max-width: 100% !important;
 	border-collapse: collapse;
 }
-.kf_fw_ig1 td, .kf_fw_ig3 td {
+.kf_fw_ig1 td, .kf_fw_ig3 td, .kf_fw_ig4 td {
 	height: auto !important;
 	line-height: 1.55 !important;
-	padding: 6px 6px !important;
+	padding: 6px 5px !important;
+	word-break: break-word;
+}
+.kfc-ig-bar, .kfc-ig-ptbar, .kfc-mybp-bar, .kfc-ig-logbar {
+	padding: 6px !important;
+	gap: 5px !important;
+	font-size: 12px !important;
+}
+.kfc-ig-mat-grid {
+	grid-template-columns: 1fr !important;
+}
+.kfc-ig-ptprev {
+	display: block;
+	margin-left: 0 !important;
+	margin-top: 2px;
+	font-size: 11px;
+}
+.kfc-upd-card {
+	top: 46px !important;
+	right: 10px !important;
+	width: calc(100vw - 20px) !important;
+	max-width: 360px !important;
 }
 .kf_fw_ig3 td {
 	padding: 3px 2px !important;
+	white-space: normal !important;
 }
-.kf_fw_ig3 td input[type="text"] {
+.kf_fw_ig3 td input[type="text"],
+.kf_fw_ig3 td:has(.kfc-ig-expdiff) input[type="text"] {
 	width: 100% !important;
+	min-width: 0 !important;
 	min-height: 26px !important;
 	height: auto !important;
 	font-size: 11px !important;
@@ -4892,8 +5334,49 @@ html body .k_tl_row.kfc-kfol-follow {
 					'.pk_log_left { background-color: #3C2428 !important; color: #FFD2D6 !important; box-shadow: none !important; }' +
 					'.pk_log_right { background-color: #252C42 !important; color: #C9DAFF !important; box-shadow: none !important; }' +
 					'.pk_log_center { background-color: #203828 !important; color: #B8F0C4 !important; box-shadow: none !important; }' +
-					'.kfc-mybp-bar, .kfc-mybp-sum { background-color: #242834 !important; border-color: #3A4150 !important; color: ' + darkTxt + ' !important; }' +
-					'.kfc-mybp-log { background-color: #1A1D24 !important; border-color: #343A46 !important; color: ' + darkTxt + ' !important; }' +
+					'.kfc-mybp-bar, .kfc-mybp-sum, .kfc-ig-bar, .kfc-ig-ptbar, .kfc-ig-logbar { background-color: #242834 !important; border-color: #3A4150 !important; color: ' + darkTxt + ' !important; }' +
+					'.kfc-mybp-log, .kfc-ig-qswap { background-color: #1A1D24 !important; border-color: #343A46 !important; color: ' + darkTxt + ' !important; }' +
+					'.kfc-ig-bar label, .kfc-arm-id, .kfc-arm-memo-btn { color: ' + darkMuted + ' !important; }' +
+					'.kfc-arm-equipped td { background-color: #272E42 !important; }' +
+					'.kfc-arm-badge { background-color: #2E3D66 !important; color: #9CCBFF !important; }' +
+					'.kfc-arm-score { background-color: #262C3A !important; border-color: #3E4860 !important; color: #8AB4F8 !important; }' +
+					'.kfc-arm-score.is-good { background-color: #1E3324 !important; border-color: #3D7A48 !important; color: #8CE884 !important; }' +
+					'.kfc-arm-memo { background-color: #32261A !important; border-color: #6B4D2B !important; color: #FFB86C !important; }' +
+					'.kfc-arm-useless { color: #61697A !important; }' +
+					'.kfc-arm-final { background-color: #27231C !important; border-left-color: #FFB366 !important; color: #FFD08A !important; }' +
+					'.kfc-item-lv { background-color: #262A35 !important; border-color: #3C4354 !important; color: #9DA7BA !important; }' +
+					'.kfc-ig-expdiff { color: #6EDB7C !important; }' +
+					'.kfc-ig-ptsum, .kfc-ig-ptprev { color: #7BB8FF !important; }' +
+					'.kfc-ig-ptsum.is-over { color: #FF7878 !important; }' +
+					'html body button.kfc-ig-danger, .kfc-ig-danger { color: #FF8888 !important; border-color: #7A3B42 !important; background-color: #2B1F23 !important; }' +
+					'html body button.kfc-ig-danger:hover, .kfc-ig-danger:hover { background-color: #3D2024 !important; border-color: #B84A50 !important; color: #FFB8B8 !important; }' +
+					'.kfc-ig-pkme td { background-color: #32261A !important; }' +
+					'.kfc-ig-mat li, .kfc-ig-qswap-row { border-bottom-color: #2E3442 !important; }' +
+					'.kfc-upd-card { background-color: #1E222B !important; border-color: #46506A !important; color: ' + darkTxt + ' !important; box-shadow: 0 6px 22px rgba(0,0,0,0.6) !important; }' +
+					'.kfc-upd-h { background-color: #262B38 !important; border-bottom-color: #3A4254 !important; color: #7BB8FF !important; }' +
+					'.kfc-upd-x { color: ' + darkMuted + ' !important; }' +
+					'.kfc-upd-x:hover { background-color: #343B49 !important; border-color: #4D5668 !important; color: #FF7B7B !important; }' +
+					'.kfc-upd-list li { color: ' + darkTxt + ' !important; }' +
+					'.kfc-upd-f { background-color: #242834 !important; border-top-color: #3A4254 !important; }' +
+					'.kfc-upd-f label { color: ' + darkMuted + ' !important; }' +
+					'.kfc-rate-err { color: #FF7878 !important; }' +
+					'.kfc-rate-warn { color: #FFB86C !important; }' +
+					'.kfc-rate-badge { background-color: #3B2024 !important; border-color: #7A3B42 !important; color: #FF9494 !important; }' +
+					'.kfc-rate-badge.is-warn { background-color: #332718 !important; border-color: #7A5A2B !important; color: #FFD08A !important; }' +
+					'.kfc-post-helper, .kfc-bank-batch { background-color: #242834 !important; border-color: #3A4150 !important; color: ' + darkTxt + ' !important; }' +
+					'.kfc-kw-warn { color: #FF8888 !important; }' +
+					'.kfc-stat-tbl th { background-color: #262A34 !important; border-color: #3A4150 !important; color: #7BB8FF !important; }' +
+					'.kfc-stat-tbl td { border-color: #2F3542 !important; color: ' + darkTxt + ' !important; }' +
+					'.k_bank_head, .k_bank_card { background-color: #20232A !important; border-color: #343A46 !important; color: ' + darkTxt + ' !important; box-shadow: none !important; }' +
+					'.k_bank_tit, .k_bank_sec { color: #7BB8FF !important; }' +
+					'.k_bank_tip, .k_bank_stats span { color: ' + darkMuted + ' !important; border-color: #2F3542 !important; }' +
+					'.k_bank_note { background-color: #242834 !important; color: ' + darkMuted + ' !important; border-color: #343A46 !important; }' +
+					'.k_bank_mine { background-color: #262C38 !important; border-color: #3A4458 !important; color: ' + darkTxt + ' !important; }' +
+					'.k_bank_stats b, .k_bank_mine b { color: #FFB86C !important; }' +
+					'.k_bank_btn { background-color: #2E6B47 !important; border-color: #3D885B !important; color: #FFFFFF !important; }' +
+					'.kf_no11, .kf_no11 tr, .kf_no11 td { background-color: #20232A !important; border-color: #343A46 !important; color: ' + darkTxt + ' !important; }' +
+					'.kf_no11 tr:hover td { background-color: #282D38 !important; }' +
+					'.kf_no11 a { color: #7BB8FF !important; }' +
 					'.kfc-box-act { color: #7BB8FF !important; }' +
 					'.kfc-box-act.kfc-box-all { color: #FFB366 !important; }' +
 					/* 全站 <font color="..."> 深色高对比适配（版块分类、置顶公告、帖内彩字） */
@@ -5246,15 +5729,55 @@ html body .k_tl_row.kfc-kfol-follow {
 					'.sceditor-button { background-color: #282D37 !important; border-color: #3E4554 !important; }' +
 					'.kfc-preset-add { background-color: #262A33 !important; border-color: #4A5468 !important; color: #8AB4F8 !important; }' +
 					'html body .kfc-preset-add:hover { background-color: #303746 !important; border-color: #7BB8FF !important; color: #A6CCFF !important; }' +
-					'.kf_fw_ig1, .kf_fw_ig4, .kf_fw_ig1 td, .kf_fw_ig4 td, .kf_fw_ig_title2, #boxtext { background-color: #20232A !important; border-color: #343A46 !important; color: ' + darkTxt + ' !important; }' +
-					'.kf_fw_ig_title1 { background-color: #2B3350 !important; color: #E2E8F8 !important; }' +
-					'.kf_fw_ig_title2 a, .kf_fw_ig1 a:not(.kfc-box-all), .kf_fw_ig4 a { color: #7BB8FF !important; }' +
-					'.kf_fw_ig_title2 a[style*="ff0000"], .kf_fw_ig_title2 a[style*="FF0000"] { color: #FF7B7B !important; }' +
-					'.kf_fw_ig1 span[style*="0000CC"], .kf_fw_ig1 span[style*="0000cc"], .kf_fw_ig1 span[style*="0000FF"], .kf_fw_ig1 span[style*="0000ff"], .kf_fw_ig4 span[style*="0000FF"], .kf_fw_ig4 span[style*="0000ff"] { color: #7BB8FF !important; }' +
-					'.kfc-mybp-bar, .kfc-mybp-sum { background-color: #242834 !important; border-color: #3A4150 !important; color: ' + darkTxt + ' !important; }' +
-					'.kfc-mybp-bar label, .kfc-mybp-status { color: ' + darkMuted + ' !important; }' +
-					'.kfc-mybp-log { background-color: #1A1D24 !important; border-color: #343A46 !important; color: ' + darkTxt + ' !important; }' +
-					'.kfc-mybp-log-line { border-bottom-color: #2C313E !important; }' +
+					'.kf_fw_ig1, .kf_fw_ig2, .kf_fw_ig3, .kf_fw_ig4, .kf_fw_ig5, .kf_fw_ig1 td, .kf_fw_ig2 td, .kf_fw_ig3 td, .kf_fw_ig4 td, .kf_fw_ig5 td, .kf_fw_ig_title2, #boxtext { background-color: #20232A !important; border-color: #343A46 !important; color: ' + darkTxt + ' !important; }' +
+					'.kf_fw_ig_title1, .kf_fw_ig_title4 { background-color: #2B3350 !important; color: #E2E8F8 !important; }' +
+					'.kf_fw_ig_title2 a, .kf_fw_ig1 a:not(.kfc-box-all):not(.indregister):not(.ind01), .kf_fw_ig4 a { color: #7BB8FF !important; }' +
+					'.kf_fw_ig_title2 a[style*="ff0000" i], .kf_fw_ig3 span[style*="ff0000" i], .kf_fw_ig1 a[style*="ff0f00" i] { color: #FF7B7B !important; }' +
+					'.kf_fw_ig1 span[style*="0000CC" i], .kf_fw_ig1 span[style*="0000FF" i], .kf_fw_ig3 span[style*="0000FF" i], .kf_fw_ig4 span[style*="0000FF" i] { color: #7BB8FF !important; }' +
+					'.kf_fw_ig1 span[style*="009900" i] { color: #6EDB7C !important; }' +
+					'.kfc-mybp-bar, .kfc-mybp-sum, .kfc-ig-bar, .kfc-ig-ptbar, .kfc-ig-logbar { background-color: #242834 !important; border-color: #3A4150 !important; color: ' + darkTxt + ' !important; }' +
+					'.kfc-mybp-bar label, .kfc-mybp-status, .kfc-ig-bar label, .kfc-arm-id, .kfc-arm-memo-btn { color: ' + darkMuted + ' !important; }' +
+					'.kfc-mybp-log, .kfc-ig-qswap { background-color: #1A1D24 !important; border-color: #343A46 !important; color: ' + darkTxt + ' !important; }' +
+					'.kfc-mybp-log-line, .kfc-ig-mat li, .kfc-ig-qswap-row { border-bottom-color: #2C313E !important; }' +
+					'.kfc-arm-equipped td { background-color: #272E42 !important; }' +
+					'.kfc-arm-badge { background-color: #2E3D66 !important; color: #9CCBFF !important; }' +
+					'.kfc-arm-score { background-color: #262C3A !important; border-color: #3E4860 !important; color: #8AB4F8 !important; }' +
+					'.kfc-arm-score.is-good { background-color: #1E3324 !important; border-color: #3D7A48 !important; color: #8CE884 !important; }' +
+					'.kfc-arm-memo { background-color: #32261A !important; border-color: #6B4D2B !important; color: #FFB86C !important; }' +
+					'.kfc-arm-useless { color: #61697A !important; }' +
+					'.kfc-arm-final { background-color: #27231C !important; border-left-color: #FFB366 !important; color: #FFD08A !important; }' +
+					'.kfc-item-lv { background-color: #262A35 !important; border-color: #3C4354 !important; color: #9DA7BA !important; }' +
+					'.kfc-ig-expdiff { color: #6EDB7C !important; }' +
+					'.kfc-ig-ptsum, .kfc-ig-ptprev { color: #7BB8FF !important; }' +
+					'.kfc-ig-ptsum.is-over { color: #FF7878 !important; }' +
+					'html body button.kfc-ig-danger, .kfc-ig-danger { color: #FF8888 !important; border-color: #7A3B42 !important; background-color: #2B1F23 !important; }' +
+					'html body button.kfc-ig-danger:hover, .kfc-ig-danger:hover { background-color: #3D2024 !important; border-color: #B84A50 !important; color: #FFB8B8 !important; }' +
+					'.kfc-ig-pkme td { background-color: #32261A !important; }' +
+					'.kfc-upd-card { background-color: #1E222B !important; border-color: #46506A !important; color: ' + darkTxt + ' !important; box-shadow: 0 6px 22px rgba(0,0,0,0.6) !important; }' +
+					'.kfc-upd-h { background-color: #262B38 !important; border-bottom-color: #3A4254 !important; color: #7BB8FF !important; }' +
+					'.kfc-upd-x { color: ' + darkMuted + ' !important; }' +
+					'.kfc-upd-x:hover { background-color: #343B49 !important; border-color: #4D5668 !important; color: #FF7B7B !important; }' +
+					'.kfc-upd-list li { color: ' + darkTxt + ' !important; }' +
+					'.kfc-upd-f { background-color: #242834 !important; border-top-color: #3A4254 !important; }' +
+					'.kfc-upd-f label { color: ' + darkMuted + ' !important; }' +
+					'.kfc-rate-err { color: #FF7878 !important; }' +
+					'.kfc-rate-warn { color: #FFB86C !important; }' +
+					'.kfc-rate-badge { background-color: #3B2024 !important; border-color: #7A3B42 !important; color: #FF9494 !important; }' +
+					'.kfc-rate-badge.is-warn { background-color: #332718 !important; border-color: #7A5A2B !important; color: #FFD08A !important; }' +
+					'.kfc-post-helper, .kfc-bank-batch { background-color: #242834 !important; border-color: #3A4150 !important; color: ' + darkTxt + ' !important; }' +
+					'.kfc-kw-warn { color: #FF8888 !important; }' +
+					'.kfc-stat-tbl th { background-color: #262A34 !important; border-color: #3A4150 !important; color: #7BB8FF !important; }' +
+					'.kfc-stat-tbl td { border-color: #2F3542 !important; color: ' + darkTxt + ' !important; }' +
+					'.k_bank_head, .k_bank_card { background-color: #20232A !important; border-color: #343A46 !important; color: ' + darkTxt + ' !important; box-shadow: none !important; }' +
+					'.k_bank_tit, .k_bank_sec { color: #7BB8FF !important; }' +
+					'.k_bank_tip, .k_bank_stats span { color: ' + darkMuted + ' !important; border-color: #2F3542 !important; }' +
+					'.k_bank_note { background-color: #242834 !important; color: ' + darkMuted + ' !important; border-color: #343A46 !important; }' +
+					'.k_bank_mine { background-color: #262C38 !important; border-color: #3A4458 !important; color: ' + darkTxt + ' !important; }' +
+					'.k_bank_stats b, .k_bank_mine b { color: #FFB86C !important; }' +
+					'.k_bank_btn { background-color: #2E6B47 !important; border-color: #3D885B !important; color: #FFFFFF !important; }' +
+					'.kf_no11, .kf_no11 tr, .kf_no11 td { background-color: #20232A !important; border-color: #343A46 !important; color: ' + darkTxt + ' !important; }' +
+					'.kf_no11 tr:hover td { background-color: #282D38 !important; }' +
+					'.kf_no11 a { color: #7BB8FF !important; }' +
 					'.kfc-box-act { color: #7BB8FF !important; }' +
 					'.kfc-box-act.kfc-box-all { color: #FFB366 !important; }' +
 					'a.ind01, .kf_fw_boxa a { background-color: #282D38 !important; border-color: #465068 !important; color: #7BB8FF !important; }' +
@@ -7001,9 +7524,16 @@ html body .k_tl_row.kfc-kfol-follow {
 						'<label class="kfc-kfol-opt"><input type="checkbox" data-k="navBarAlwaysTop"> 顶部导航栏滚动吸顶</label>' +
 						'<label class="kfc-kfol-opt"><input type="checkbox" data-k="fastNavMenu"> 顶部添加「快捷导航」菜单</label>' +
 						'<label class="kfc-kfol-opt"><input type="checkbox" data-k="autoDailyBonus"> 自动领取每日神秘奖励（每日一次）</label>' +
-						'<label class="kfc-kfol-opt"><input type="checkbox" data-k="batchOpenBox"> 争夺奖励「我的物品」盒子批量打开</label>' +
+						'<label class="kfc-kfol-opt"><input type="checkbox" data-k="batchOpenBox"> 物品争夺全套增强（开盒一条龙/熔炼/出售/配点/光环/商店/排行）</label>' +
+						'<label class="kfc-kfol-opt"><input type="checkbox" data-k="igAlwaysOpenPoint"> 争夺首页默认展开个人属性与配点区</label>' +
+						'<label class="kfc-kfol-opt"><input type="checkbox" data-k="selfRateEnhance"> 自助评分体积错标高亮/警告与负倒计时自动刷新</label>' +
+						'<label class="kfc-kfol-opt"><input type="checkbox" data-k="smLevelRankAlert"> 首页神秘等级升级与神秘系数排名变动提醒</label>' +
+						'<label class="kfc-kfol-opt"><input type="checkbox" data-k="showUpdateNotice"> 版本更新后右上角弹出更新日志提示</label>' +
 						'<label class="kfc-kfol-opt"><input type="checkbox" data-k="turnPageViaKeyboard"> 左右方向键快捷翻页</label>' +
-						'<div style="margin-top:4px;"><button type="button" class="kfc-mini-btn kfc-primary" id="kfc-kfol-bonus-now">立即检测并领取今日神秘奖励</button></div>' +
+						'<div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:6px;">' +
+							'<button type="button" class="kfc-mini-btn kfc-primary" id="kfc-kfol-bonus-now">立即检测并领取今日神秘奖励</button>' +
+							'<button type="button" class="kfc-mini-btn" id="kfc-kfol-view-upd">查看 v' + SCRIPT_VERSION + ' 更新日志</button>' +
+						'</div>' +
 					'</fieldset>' +
 					'<fieldset><legend>首页与版块列表</legend>' +
 						'<label class="kfc-kfol-opt"><input type="checkbox" data-k="homeFastGotoEnd"> 首页帖子旁显示「末」直达末页</label>' +
@@ -7015,6 +7545,8 @@ html body .k_tl_row.kfc-kfol-follow {
 						'<label class="kfc-kfol-opt"><input type="checkbox" data-k="floorGotoLink"> 点击楼层号复制直达链接</label>' +
 						'<label class="kfc-kfol-opt"><input type="checkbox" data-k="multiQuote"> 多重引用勾选与批量回复</label>' +
 						'<label class="kfc-kfol-opt"><input type="checkbox" data-k="buyThreadNoJump"> 购买帖子不跳转页面</label>' +
+						'<label class="kfc-kfol-opt"><input type="checkbox" data-k="saveBuyThreadLog"> 买帖自动记录历史 + 帖子页「楼层统计 / 批量买帖 / 购买记录」</label>' +
+						'<label class="kfc-kfol-opt"><input type="checkbox" data-k="autoBackupPost"> 提交发帖自动备份正文 + 引用 BBCode 修复 + 关键词校验</label>' +
 						'<label class="kfc-kfol-opt"><input type="checkbox" data-k="autoReplaceManualImg"> 自动展开手动点击图片链接</label>' +
 						'<label class="kfc-kfol-opt"><input type="checkbox" data-k="modifyOtherDomain"> 统一站内其它绯月域名链接</label>' +
 						'<label class="kfc-kfol-opt"><input type="checkbox" data-k="copyCodeLink"> 代码块一键复制按钮</label>' +
@@ -7024,8 +7556,9 @@ html body .k_tl_row.kfc-kfol-follow {
 						'<div class="kfc-kfol-inp-row"><label>自定义本人等级色</label><input type="text" data-s="customMySmColor" placeholder="留空不改，例如 #009CFF（仅自己可见）"></div>' +
 					'</fieldset>' +
 					'<fieldset><legend>屏蔽 / 关注 / 用户备注</legend>' +
-						'<div class="kfc-kfol-inp-row"><label>屏蔽用户名</label><textarea rows="2" data-s="blockUsers" placeholder="多个用逗号或换行分隔；直接粘贴旧版 KFOL 助手 JSON（如 [{&quot;name&quot;:&quot;xxx&quot;,&quot;type&quot;:0}]）也会自动识别生效"></textarea></div>' +
-						'<div class="kfc-kfol-inp-row"><label>屏蔽标题关键词</label><input type="text" data-s="blockKeywords" placeholder="多个用逗号分隔（兼容旧版 KFOL JSON）"></div>' +
+						'<label class="kfc-kfol-opt"><input type="checkbox" data-k="blockUserAtTips"> 屏蔽被拉黑用户的「被 @ 提醒」记录</label>' +
+						'<div class="kfc-kfol-inp-row"><label>屏蔽用户名</label><textarea rows="2" data-s="blockUsers" placeholder="逗号/换行分隔；支持版块限定如 用户名@fid:5,56 或 用户名@!fid:16；兼容旧版 KFOL JSON"></textarea></div>' +
+						'<div class="kfc-kfol-inp-row"><label>屏蔽标题关键词</label><input type="text" data-s="blockKeywords" placeholder="逗号分隔；支持正则 /词A.*词B/i 与版块限定 词@fid:5 或 词@!fid:16"></div>' +
 						'<div class="kfc-kfol-inp-row"><label>关注高亮用户</label><textarea rows="2" data-s="followUsers" placeholder="多个用逗号或换行分隔（兼容旧版 KFOL JSON）；首页、版块与帖子页均高亮显示"></textarea></div>' +
 						'<div class="kfc-kfol-inp-row"><label>关注高亮颜色</label><input type="color" id="kfc-kfol-follow-fc" style="width:38px;height:24px;padding:1px;border:1px solid #CCC;background:#FFF;cursor:pointer;"> <span class="kfc-color-hex" id="kfc-kfol-follow-fc-val">默认</span> <button type="button" class="kfc-mini-btn" id="kfc-kfol-follow-fc-reset">恢复默认</button></div>' +
 						'<div class="kfc-kfol-inp-row"><label>用户备注</label><textarea rows="2" data-s="userMemos" placeholder="每行一条：用户名=备注（也兼容旧版 KFOL 备注 JSON）"></textarea></div>' +
@@ -7146,6 +7679,13 @@ html body .k_tl_row.kfc-kfol-follow {
 		mask.querySelector('#kfc-kfol-close').addEventListener('click', function () { mask.remove(); });
 		mask.addEventListener('click', function (e) { if (e.target === mask) mask.remove(); });
 		mask.querySelector('#kfc-kfol-bonus-now').addEventListener('click', function () { runDailyBonus(true); });
+		var viewUpdBtn = mask.querySelector('#kfc-kfol-view-upd');
+		if (viewUpdBtn) {
+			viewUpdBtn.addEventListener('click', function () {
+				mask.remove();
+				showUpdateNoticePopup(true);
+			});
+		}
 		mask.querySelector('#kfc-kfol-disable').addEventListener('click', function () {
 			setCfg('kf_classic_kfol_enabled', false);
 			location.reload();
@@ -7176,6 +7716,71 @@ html body .k_tl_row.kfc-kfol-follow {
 	var kfolBlockedUsers = parseList(KFOL_CFG.blockUsers).map(function (s) { return s.toLowerCase(); });
 	var kfolBlockedKws = parseList(KFOL_CFG.blockKeywords).map(function (s) { return s.toLowerCase(); });
 	var kfolFollowUsers = parseList(KFOL_CFG.followUsers).map(function (s) { return s.toLowerCase(); });
+
+	function getCurrentPageFid() {
+		var m = (location.search || '').match(/[?&]fid=(\d+)/);
+		if (m) return m[1];
+		var forumA = document.querySelector('.k_rdforum a[href*="thread.php?fid="], .k_read_fname[href*="thread.php?fid="]');
+		if (forumA) {
+			var m2 = (forumA.getAttribute('href') || '').match(/fid=(\d+)/);
+			if (m2) return m2[1];
+		}
+		return '';
+	}
+
+	function parseScopedRule(rawStr) {
+		var s = String(rawStr || '').trim();
+		var mode = 'all';
+		var fids = [];
+		var scopeM = s.match(/^(.*?)@(!?)fid:([\d,|]+)$/i);
+		if (scopeM) {
+			s = scopeM[1].trim();
+			mode = scopeM[2] === '!' ? 'exclude' : 'include';
+			fids = scopeM[3].split(/[,|]/).filter(Boolean);
+		}
+		var re = null;
+		var reM = s.match(/^\/(.+)\/([gimsuy]*)$/);
+		if (reM) {
+			try { re = new RegExp(reM[1], reM[2] || 'i'); } catch (e) { re = null; }
+		}
+		return { text: s.toLowerCase(), re: re, mode: mode, fids: fids };
+	}
+
+	var kfolBlockedUserRules = parseList(KFOL_CFG.blockUsers).map(parseScopedRule);
+	var kfolBlockedKwRules = parseList(KFOL_CFG.blockKeywords).map(parseScopedRule);
+
+	function ruleAppliesToFid(rule, fid) {
+		if (rule.mode === 'all') return true;
+		if (!fid) return rule.mode === 'exclude';
+		var inList = rule.fids.indexOf(String(fid)) !== -1;
+		return rule.mode === 'include' ? inList : !inList;
+	}
+
+	function isBlockedUserInFid(uname, fid) {
+		var u = String(uname || '').trim().toLowerCase();
+		if (!u) return false;
+		for (var i = 0; i < kfolBlockedUserRules.length; i++) {
+			var r = kfolBlockedUserRules[i];
+			if (!ruleAppliesToFid(r, fid)) continue;
+			if (r.re ? r.re.test(u) : (r.text && r.text === u)) return true;
+		}
+		return false;
+	}
+
+	function matchesBlockedKw(title, fid) {
+		var t = String(title || '');
+		var tl = t.toLowerCase();
+		for (var i = 0; i < kfolBlockedKwRules.length; i++) {
+			var r = kfolBlockedKwRules[i];
+			if (!ruleAppliesToFid(r, fid)) continue;
+			if (r.re) {
+				if (r.re.test(t)) return true;
+			} else if (r.text && tl.indexOf(r.text) !== -1) {
+				return true;
+			}
+		}
+		return false;
+	}
 
 	function mountFastNavMenu(navUl) {
 		if (!KFOL_ENABLED || !KFOL_CFG.fastNavMenu || !navUl || document.getElementById('kfc-kfol-fastnav')) return;
@@ -7209,16 +7814,10 @@ html body .k_tl_row.kfc-kfol-follow {
 		if (!a) return;
 		row.dataset.kfcIdxDone = '1';
 		var uname = (a.getAttribute('uname') || '').trim().toLowerCase();
-		var title = (a.getAttribute('title') || a.textContent || '').toLowerCase();
-		if (uname && kfolBlockedUsers.indexOf(uname) !== -1) {
+		var title = a.getAttribute('title') || a.textContent || '';
+		if (isBlockedUserInFid(uname, '') || matchesBlockedKw(title, '')) {
 			row.classList.add('kfc-kfol-blocked');
 			return;
-		}
-		for (var k = 0; k < kfolBlockedKws.length; k++) {
-			if (title.indexOf(kfolBlockedKws[k]) !== -1) {
-				row.classList.add('kfc-kfol-blocked');
-				return;
-			}
 		}
 		if (uname && kfolFollowUsers.indexOf(uname) !== -1) {
 			row.classList.add('kfc-kfol-follow');
@@ -7385,16 +7984,11 @@ html body .k_tl_row.kfc-kfol-follow {
 		tr.dataset.kfcTrDone = '1';
 		var authorEl = tr.querySelector('.kfc-thr-author a') || tr.querySelector('td a.bl') || tr.querySelector('td:nth-child(3) a');
 		var author = authorEl ? authorEl.textContent.trim().toLowerCase() : '';
-		var title = (a.textContent || '').toLowerCase();
-		if (author && kfolBlockedUsers.indexOf(author) !== -1) {
+		var title = a.textContent || '';
+		var curFid = getCurrentPageFid();
+		if (isBlockedUserInFid(author, curFid) || matchesBlockedKw(title, curFid)) {
 			tr.classList.add('kfc-kfol-blocked');
 			return;
-		}
-		for (var k = 0; k < kfolBlockedKws.length; k++) {
-			if (title.indexOf(kfolBlockedKws[k]) !== -1) {
-				tr.classList.add('kfc-kfol-blocked');
-				return;
-			}
 		}
 		if (author && kfolFollowUsers.indexOf(author) !== -1) {
 			tr.classList.add('kfc-kfol-follow');
@@ -7576,22 +8170,18 @@ html body .k_tl_row.kfc-kfol-follow {
 		var title = (a.getAttribute('title') || a.textContent || '').toLowerCase();
 		var metaText = meta ? meta.textContent.toLowerCase() : '';
 		var uname = (a.getAttribute('uname') || '').trim().toLowerCase();
-		if (uname && kfolBlockedUsers.indexOf(uname) !== -1) {
+		if (isBlockedUserInFid(uname, '') || matchesBlockedKw(title, '')) {
 			row.classList.add('kfc-kfol-blocked');
 			return;
 		}
-		if (metaText && kfolBlockedUsers.length) {
-			for (var u = 0; u < kfolBlockedUsers.length; u++) {
-				if (metaText.indexOf(kfolBlockedUsers[u]) !== -1) {
+		if (metaText && kfolBlockedUserRules.length) {
+			for (var u = 0; u < kfolBlockedUserRules.length; u++) {
+				var ur = kfolBlockedUserRules[u];
+				if (ur.mode !== 'all') continue;
+				if (ur.text && metaText.indexOf(ur.text) !== -1) {
 					row.classList.add('kfc-kfol-blocked');
 					return;
 				}
-			}
-		}
-		for (var k = 0; k < kfolBlockedKws.length; k++) {
-			if (title.indexOf(kfolBlockedKws[k]) !== -1) {
-				row.classList.add('kfc-kfol-blocked');
-				return;
 			}
 		}
 		var isMobFollowed = (uname && kfolFollowUsers.indexOf(uname) !== -1);
@@ -7638,16 +8228,11 @@ html body .k_tl_row.kfc-kfol-follow {
 		row.dataset.kfcMTlDone = '1';
 		var authorEl = row.querySelector('.k_tl_author');
 		var author = authorEl ? authorEl.textContent.trim().toLowerCase() : '';
-		var title = (a.textContent || '').toLowerCase();
-		if (author && kfolBlockedUsers.indexOf(author) !== -1) {
+		var title = a.textContent || '';
+		var curMFid = getCurrentPageFid();
+		if (isBlockedUserInFid(author, curMFid) || matchesBlockedKw(title, curMFid)) {
 			row.classList.add('kfc-kfol-blocked');
 			return;
-		}
-		for (var k = 0; k < kfolBlockedKws.length; k++) {
-			if (title.indexOf(kfolBlockedKws[k]) !== -1) {
-				row.classList.add('kfc-kfol-blocked');
-				return;
-			}
 		}
 		if (author && kfolFollowUsers.indexOf(author) !== -1) {
 			row.classList.add('kfc-kfol-follow');
@@ -8146,6 +8731,9 @@ html body .k_tl_row.kfc-kfol-follow {
 						var m = oc.match(/location(?:\.href)?\s*=\s*['"]([^'"]+)['"]/i);
 						if (!m) return;
 						var buyUrl = m[1];
+						var origBuyInfo = (btn.closest('fieldset') ? btn.closest('fieldset').textContent : btn.value || '').trim();
+						btn.dataset.kfcBuyUrl = buyUrl;
+						btn.dataset.kfcBuyInfo = origBuyInfo;
 						btn.removeAttribute('onclick');
 						btn.addEventListener('click', function (e) {
 							e.preventDefault();
@@ -8163,8 +8751,10 @@ html body .k_tl_row.kfc-kfol-follow {
 									var curContent = floorEl.querySelector('.k_read_content, .tpc_content');
 									if (freshContent && curContent) {
 										curContent.innerHTML = freshContent.innerHTML;
+										recordBuyThreadLog(buyUrl, origBuyInfo);
 										showToast('购买成功，已原地刷新本楼内容！');
 									} else {
+										recordBuyThreadLog(buyUrl, origBuyInfo);
 										location.reload();
 									}
 								})
@@ -8773,6 +9363,9 @@ html body .k_tl_row.kfc-kfol-follow {
 							var m = oc.match(/location(?:\.href)?\s*=\s*['"]([^'"]+)['"]/i);
 							if (!m) return;
 							var buyUrl = m[1];
+							var origBuyInfo = (btn.closest('fieldset') ? btn.closest('fieldset').textContent : btn.value || '').trim();
+							btn.dataset.kfcBuyUrl = buyUrl;
+							btn.dataset.kfcBuyInfo = origBuyInfo;
 							btn.removeAttribute('onclick');
 							btn.addEventListener('click', function (e) {
 								e.preventDefault();
@@ -8789,8 +9382,10 @@ html body .k_tl_row.kfc-kfol-follow {
 										var curContent = floorEl.querySelector('.k_content');
 										if (freshContent && curContent) {
 											curContent.innerHTML = freshContent.innerHTML;
+											recordBuyThreadLog(buyUrl, origBuyInfo);
 											showToast('购买成功，已原地刷新本楼内容！');
 										} else {
+											recordBuyThreadLog(buyUrl, origBuyInfo);
 											location.reload();
 										}
 									})
@@ -8828,18 +9423,144 @@ html body .k_tl_row.kfc-kfol-follow {
 			runDailyBonus(false);
 		}
 
-		// 11. 争夺奖励「我的物品」盒子批量打开（kf_fw_ig_mybp.php）
-		if (KFOL_CFG.batchOpenBox && path === '/kf_fw_ig_mybp.php') {
-			initMyBpBatchOpen();
+		// 11. 物品争夺全套增强（我的物品 / 争夺首页 / 战力光环 / 物品商店 / 争夺排行）
+		if (KFOL_CFG.batchOpenBox && path.indexOf('/kf_fw_ig_') === 0) {
+			initItemGameSuite(path, user);
+		}
+
+		// 12. 首页神秘等级升级与神秘系数排名变动提醒
+		if (KFOL_CFG.smLevelRankAlert && user.loggedIn && (path === '/' || path === '/index.php')) {
+			initHomeSmAlert();
+		}
+
+		// 13. 自助评分错标体积高亮 / 提交警告 / 负倒计时自动刷新
+		if (KFOL_CFG.selfRateEnhance && path === '/kf_fw_1wkfb.php') {
+			initSelfRateEnhance();
+		}
+
+		// 14. 发帖防丢备份 + 引用不配对 BBCode 清理 + 关键词校验
+		if (KFOL_CFG.autoBackupPost && (path === '/post.php' || path === '/read.php')) {
+			initPostGuardAndTools(path);
+		}
+
+		// 15. 帖子页进阶工具（楼层统计 / 批量买帖 / 购买帖子历史记录）
+		if (KFOL_CFG.saveBuyThreadLog && path === '/read.php') {
+			initReadAdvancedTools();
+		}
+
+		// 16. 短消息批量筛选（未读 / 系统 / 反选）与银行直达
+		if (path === '/message.php') {
+			initMessageEnhance();
+		}
+
+		// 17. 关键词 / 被 @ 记录页：屏蔽黑名单用户提醒 + 用户名资料链接
+		if (path === '/guanjianci.php') {
+			initGuanJianCiEnhance();
+		}
+
+		// 18. 会员排行页用户名直达个人资料 + 高亮本人
+		if (path === '/kf_no1.php') {
+			initForumRankEnhance(user);
+		}
+
+		// 19. 个人资料修改页：修改每页回复数时自动同步助手配置
+		if (path === '/profile.php' && /[?&]action=modify\b/.test(location.search || '')) {
+			initModifyPerPageSync();
+		}
+
+		// 20. 贡献银行页批量转账给多人
+		if (path === '/hack.php' && /[?&]H_name=bank\b/i.test(location.search || '')) {
+			initBankBatchTransfer();
 		}
 	}
 
-	function extractMyBpSafeId() {
+	/* =========================================================================
+	 * 四点五、物品争夺全套助手（对应原版 KFOnline Item.js + Loot.js）
+	 * ========================================================================= */
+	var IG_PREFS_KEY = 'kf_classic_ig_prefs_v1';
+	var IG_BOX_TYPES = [
+		{ id: '1', name: '普通盒子', short: '普通' },
+		{ id: '2', name: '幸运盒子', short: '幸运' },
+		{ id: '3', name: '稀有盒子', short: '稀有' },
+		{ id: '4', name: '传奇盒子', short: '传奇' }
+	];
+	var IG_ARM_GROUPS = ['长剑', '短弓', '法杖', '铠甲', '皮甲', '布甲'];
+	var IG_ARM_PREFIXES = ['普通', '幸运', '稀有', '传奇'];
+	var IG_ITEM_LEVELS = {
+		'零时迷子的碎片': 1, '被遗弃的告白信': 1,
+		'学校天台的钥匙': 2, 'TMA最新作压缩包': 2,
+		'LOLI的钱包': 3, '棒棒糖': 3,
+		'蕾米莉亚同人漫画': 4, '十六夜同人漫画': 4,
+		'档案室钥匙': 5, '傲娇LOLI娇蛮音CD': 5,
+		'整形优惠卷': 6, '消逝之药': 6
+	};
+	var IG_ITEM_LIST = [
+		'蕾米莉亚同人漫画', '十六夜同人漫画', '档案室钥匙', '傲娇LOLI娇蛮音CD', '整形优惠卷', '消逝之药',
+		'零时迷子的碎片', '被遗弃的告白信', '学校天台的钥匙', 'TMA最新作压缩包', 'LOLI的钱包', '棒棒糖'
+	];
+	var IG_ARM_PROP_KEYS = {
+		'增加攻击力': 'ATK', '增加暴击伤害': 'CRT', '增加技能伤害': 'SKL', '穿透对方意志': 'BRC', '生命夺取': 'LCH', '增加速度': 'SPD',
+		'攻击': 'ATK', '暴击': 'CRT', '技能': 'SKL', '穿透': 'BRC', '吸血': 'LCH', '速度': 'SPD',
+		'被攻击回血100+': 'HEL', '获得无护甲魔法盾500+': 'SLD', '每减少5%生命值获得额外意志': 'AMR',
+		'反弹对方实际伤害15%+': 'RFL', '减少来自暴击的伤害10%+': 'CRD', '减少来自技能的伤害10%+': 'SRD',
+		'回血': 'HEL', '护盾': 'SLD', '加防': 'AMR', '反伤': 'RFL', '暴减': 'CRD', '技减': 'SRD'
+	};
+
+	function getDefaultSmeltTypes() {
+		var list = [];
+		for (var i = 0; i < IG_ARM_GROUPS.length; i++) {
+			for (var j = 0; j < 3; j++) { // 默认仅勾选 普通/幸运/稀有，不默认勾选传奇
+				list.push(IG_ARM_PREFIXES[j] + '的' + IG_ARM_GROUPS[i]);
+			}
+		}
+		return list;
+	}
+
+	function loadIgPrefs() {
+		var def = {
+			delayMs: 500,
+			smeltTypes: getDefaultSmeltTypes(),
+			skipMemoOnSmelt: true,
+			useItemTypes: ['蕾米莉亚同人漫画', '十六夜同人漫画', '档案室钥匙', '傲娇LOLI娇蛮音CD'],
+			sellItemTypes: ['整形优惠卷', '消逝之药'],
+			armMemos: {},
+			pointPresets: []
+		};
+		var raw = null;
+		try {
+			raw = hasGM ? GM_getValue(IG_PREFS_KEY, null) : null;
+			if (!raw && typeof localStorage !== 'undefined') raw = localStorage.getItem(IG_PREFS_KEY);
+		} catch (e) {}
+		if (!raw) return def;
+		try {
+			var parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+			if (parsed && typeof parsed === 'object') {
+				if (typeof parsed.delayMs === 'number' && parsed.delayMs >= 150) def.delayMs = parsed.delayMs;
+				if (Array.isArray(parsed.smeltTypes)) def.smeltTypes = parsed.smeltTypes;
+				if (typeof parsed.skipMemoOnSmelt === 'boolean') def.skipMemoOnSmelt = parsed.skipMemoOnSmelt;
+				if (Array.isArray(parsed.useItemTypes)) def.useItemTypes = parsed.useItemTypes;
+				if (Array.isArray(parsed.sellItemTypes)) def.sellItemTypes = parsed.sellItemTypes;
+				if (parsed.armMemos && typeof parsed.armMemos === 'object') def.armMemos = parsed.armMemos;
+				if (Array.isArray(parsed.pointPresets)) def.pointPresets = parsed.pointPresets;
+			}
+		} catch (e2) {}
+		return def;
+	}
+
+	function saveIgPrefs(prefs) {
+		try {
+			var str = JSON.stringify(prefs);
+			if (hasGM) GM_setValue(IG_PREFS_KEY, str);
+			if (typeof localStorage !== 'undefined') localStorage.setItem(IG_PREFS_KEY, str);
+		} catch (e) {}
+	}
+
+	function extractIgSafeId() {
 		var scripts = document.scripts || [];
 		for (var i = 0; i < scripts.length; i++) {
 			var txt = scripts[i].textContent || '';
 			if (!txt) continue;
-			var m1 = txt.match(/kf_fw_ig_mybpdt\.php[\s\S]{0,240}?safeid=([a-zA-Z0-9]+)/);
+			var m1 = txt.match(/kf_fw_ig_(?:mybpdt|shop|intel|halo)\.php[\s\S]{0,240}?safeid=([a-zA-Z0-9]+)/);
 			if (m1) return m1[1];
 		}
 		for (var j = 0; j < scripts.length; j++) {
@@ -8855,6 +9576,15 @@ html body .k_tl_row.kfc-kfol-follow {
 		return '';
 	}
 
+	function escapeHtml(str) {
+		return String(str == null ? '' : str)
+			.replace(/&/g, '&amp;')
+			.replace(/</g, '&lt;')
+			.replace(/>/g, '&gt;')
+			.replace(/"/g, '&quot;')
+			.replace(/'/g, '&#39;');
+	}
+
 	function parsePlainText(htmlStr) {
 		try {
 			var doc = new DOMParser().parseFromString(String(htmlStr || ''), 'text/html');
@@ -8864,16 +9594,215 @@ html body .k_tl_row.kfc-kfol-follow {
 		}
 	}
 
-	function initMyBpBatchOpen() {
+	function getArmClassByGroup(groupName) {
+		if (groupName === '长剑' || groupName === '短弓' || groupName === '法杖') return '武器';
+		if (groupName === '铠甲' || groupName === '皮甲' || groupName === '布甲') return '护甲';
+		if (groupName && groupName.indexOf('项链') !== -1) return '项链';
+		return '其他';
+	}
+
+	function parseArmMetaFromHtml(html) {
+		var nameMatch = html.match(/<span[^>]*>([^<>]+?的[^<>]+?)<\/span>/);
+		var fullName = nameMatch ? nameMatch[1].trim() : '';
+		var parts = fullName.split('的');
+		var prefix = parts.length >= 2 ? parts[0] : '';
+		var group = parts.length >= 2 ? parts[1] : '';
+		var armClass = getArmClassByGroup(group);
+
+		var mainKeys = {};
+		var mainMatch = html.match(/主属性：([\s\S]*?)(?:<br\s*\/?>|$)/);
+		if (mainMatch) {
+			var mainItems = mainMatch[1].split('。');
+			for (var i = 0; i < mainItems.length; i++) {
+				var seg = mainItems[i].replace(/<[^>]*>/g, '').trim();
+				if (!seg) continue;
+				var pName = seg.split('(')[0].trim();
+				if (IG_ARM_PROP_KEYS[pName]) mainKeys[IG_ARM_PROP_KEYS[pName]] = true;
+			}
+		}
+
+		var validSub = 0;
+		var totalSub = 0;
+		var highlightedHtml = html;
+		var subMatch = html.match(/从属性：([\s\S]*?)(<br\s*\/?>|$)/);
+		if (subMatch) {
+			var subParts = subMatch[1].split('。');
+			var outSub = '';
+			for (var j = 0; j < subParts.length; j++) {
+				var rawSub = subParts[j];
+				var cleanSub = rawSub.replace(/<[^>]*>/g, '').trim();
+				if (!cleanSub) continue;
+				totalSub++;
+				var sm = cleanSub.match(/^([^()]+)\(/);
+				var key = sm ? IG_ARM_PROP_KEYS[sm[1].trim()] : null;
+				if (key && !mainKeys[key]) {
+					outSub += '<span class="kfc-arm-useless" title="无对应主属性，此从属性不生效">' + rawSub + '</span>。';
+				} else {
+					validSub++;
+					outSub += rawSub + '。';
+				}
+			}
+			highlightedHtml = html.replace(subMatch[0], '从属性：' + outSub + subMatch[2]);
+		}
+
+		return {
+			fullName: fullName,
+			prefix: prefix,
+			group: group,
+			armClass: armClass,
+			validSub: validSub,
+			totalSub: totalSub,
+			highlightedHtml: highlightedHtml
+		};
+	}
+
+	function createIgModal(title, bodyHtml, footerHtml) {
+		var old = document.getElementById('kfc-ig-modal-mask');
+		if (old) old.remove();
+		var mask = document.createElement('div');
+		mask.id = 'kfc-ig-modal-mask';
+		mask.className = 'kfc-kfol-mask';
+		mask.innerHTML =
+			'<div class="kfc-kfol-dlg" style="width:520px;">' +
+				'<div class="kfc-kfol-dlg-h">' +
+					'<span>' + escapeHtml(title) + '</span>' +
+					'<button type="button" class="kfc-mini-btn" data-kfc-close="1">关闭</button>' +
+				'</div>' +
+				'<div class="kfc-kfol-dlg-b">' + bodyHtml + '</div>' +
+				'<div class="kfc-kfol-dlg-f">' + footerHtml + '</div>' +
+			'</div>';
+		function close() {
+			if (mask.parentNode) mask.parentNode.removeChild(mask);
+		}
+		mask.addEventListener('click', function (e) {
+			if (e.target === mask || (e.target.closest && e.target.closest('[data-kfc-close="1"]'))) close();
+		});
+		document.body.appendChild(mask);
+		return { mask: mask, close: close };
+	}
+
+	function postIgForm(endpoint, params) {
+		var pairs = [];
+		Object.keys(params).forEach(function (k) {
+			pairs.push(encodeURIComponent(k) + '=' + encodeURIComponent(params[k]));
+		});
+		return fetch(location.origin + '/' + endpoint, {
+			method: 'POST',
+			credentials: 'same-origin',
+			headers: {
+				'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+				'X-Requested-With': 'XMLHttpRequest'
+			},
+			body: pairs.join('&')
+		}).then(function (res) {
+			if (!res.ok) throw new Error('HTTP ' + res.status);
+			return res.text();
+		});
+	}
+
+	function linkifyIgRankTable(table, currentUserName) {
+		if (!table || table.dataset.kfcRankInit === '1') return null;
+		table.dataset.kfcRankInit = '1';
+		var myRow = null;
+		var myRank = '';
+		var rows = table.querySelectorAll('tr');
+		for (var i = 0; i < rows.length; i++) {
+			var cells = rows[i].cells;
+			if (!cells || cells.length < 3) continue;
+			var rankTxt = (cells[0].textContent || '').trim();
+			if (!/^\d+$/.test(rankTxt)) continue;
+			var nameTd = cells[1];
+			var uname = (nameTd.textContent || '').trim();
+			if (!uname) continue;
+			if (!nameTd.querySelector('a')) {
+				var a = document.createElement('a');
+				a.href = 'profile.php?action=show&username=' + encodeURIComponent(uname);
+				a.target = '_blank';
+				a.rel = 'noopener';
+				a.textContent = uname;
+				nameTd.textContent = '';
+				nameTd.appendChild(a);
+			}
+			if (currentUserName && uname === currentUserName) {
+				rows[i].classList.add('kfc-ig-pkme');
+				myRow = rows[i];
+				myRank = rankTxt;
+			}
+		}
+		return myRow ? { row: myRow, rank: myRank } : null;
+	}
+
+	function initItemGameSuite(path, user) {
+		if (path === '/kf_fw_ig_mybp.php') {
+			initItemGameMyBp();
+		} else if (path === '/kf_fw_ig_index.php') {
+			initItemGameIndex();
+		} else if (path === '/kf_fw_ig_halo.php') {
+			initItemGameHalo(user);
+		} else if (path === '/kf_fw_ig_shop.php') {
+			initItemGameShop(user);
+		} else if (path === '/kf_fw_ig_pklist.php') {
+			initItemGamePkList(user);
+		}
+	}
+
+	/* -------------------- 1. 我的物品（kf_fw_ig_mybp.php）：开盒 + 装备熔炼/管理 + 道具使用/出售 -------------------- */
+	function initItemGameMyBp() {
 		var dkhzLinks = document.querySelectorAll('a[onclick*="dkhz("]');
 		if (!dkhzLinks || !dkhzLinks.length) return;
 		var boxTable = dkhzLinks[0].closest('table');
 		if (!boxTable || boxTable.dataset.kfcBatchInit === '1') return;
 		boxTable.dataset.kfcBatchInit = '1';
 
+		var prefs = loadIgPrefs();
+		var armTable = document.querySelector('table.kf_fw_ig4');
+		var itemTable = null;
+		var allIg1 = document.querySelectorAll('table.kf_fw_ig1');
+		for (var tIdx = 0; tIdx < allIg1.length; tIdx++) {
+			if (allIg1[tIdx] !== boxTable && (allIg1[tIdx].textContent || '').indexOf('我的道具背包') !== -1) {
+				itemTable = allIg1[tIdx];
+				break;
+			}
+		}
+
+		// 共享忙碌锁，避免同时并发触发 KF「操作过快」
+		var activeTask = null; // { name, stopFn }
+		var runSmeltArmsFn = null;
+		var runItemBatchFn = null;
+		function requestStopActive() {
+			if (activeTask && typeof activeTask.stopFn === 'function') activeTask.stopFn();
+		}
+
+		function makeLogBox(container) {
+			container.innerHTML = '';
+			var sumEl = document.createElement('div');
+			sumEl.className = 'kfc-mybp-sum';
+			var logEl = document.createElement('div');
+			logEl.className = 'kfc-mybp-log';
+			container.appendChild(sumEl);
+			container.appendChild(logEl);
+			return { sumEl: sumEl, logEl: logEl };
+		}
+
+		function appendLogLine(logEl, text, isErr) {
+			if (!logEl) return;
+			var line = document.createElement('div');
+			line.className = 'kfc-mybp-log-line' + (isErr ? ' kfc-err' : '');
+			line.textContent = text;
+			logEl.appendChild(line);
+			logEl.scrollTop = logEl.scrollHeight;
+		}
+
+		function getCurrentDelay() {
+			var sel = document.getElementById('kfc-mybp-delay');
+			var v = sel ? parseInt(sel.value, 10) : prefs.delayMs;
+			return Math.max(150, isNaN(v) ? 500 : v);
+		}
+
+		/* ---------- A. 盒子批量打开（单类批量/全开 + 一键多选全开） ---------- */
 		var boxTextEl = document.getElementById('boxtext');
-		var entries = {};
-		var actButtons = [];
+		var boxEntries = {};
+		var boxActButtons = [];
 
 		dkhzLinks.forEach(function (link) {
 			var oc = link.getAttribute('onclick') || '';
@@ -8899,44 +9828,24 @@ html body .k_tl_row.kfc-kfol-follow {
 					}
 				}
 			}
+			boxEntries[hzlv] = { id: hzlv, label: label, countCell: countCell, countSpan: countSpan, td: td };
 
-			var entry = { id: hzlv, label: label, countCell: countCell, countSpan: countSpan, td: td };
-			entries[hzlv] = entry;
-
-			var sep1 = document.createElement('span');
-			sep1.className = 'kfc-box-sep';
-			sep1.textContent = '|';
-
+			var sep1 = document.createElement('span'); sep1.className = 'kfc-box-sep'; sep1.textContent = '|';
 			var customBtn = document.createElement('a');
-			customBtn.href = 'javascript:;';
-			customBtn.className = 'kfc-box-act';
-			customBtn.dataset.kfcBoxId = hzlv;
-			customBtn.dataset.kfcBoxMode = 'custom';
-			customBtn.textContent = '批量';
-			customBtn.title = '按下方「批量数量」连续打开' + label;
+			customBtn.href = 'javascript:;'; customBtn.className = 'kfc-box-act';
+			customBtn.dataset.kfcBoxId = hzlv; customBtn.dataset.kfcBoxMode = 'custom';
+			customBtn.textContent = '批量'; customBtn.title = '按下方「批量数量」连续打开' + label;
 
-			var sep2 = document.createElement('span');
-			sep2.className = 'kfc-box-sep';
-			sep2.textContent = '|';
-
+			var sep2 = document.createElement('span'); sep2.className = 'kfc-box-sep'; sep2.textContent = '|';
 			var allBtn = document.createElement('a');
-			allBtn.href = 'javascript:;';
-			allBtn.className = 'kfc-box-act kfc-box-all';
-			allBtn.dataset.kfcBoxId = hzlv;
-			allBtn.dataset.kfcBoxMode = 'all';
-			allBtn.textContent = '全开';
-			allBtn.title = '依次打开当前全部' + label;
+			allBtn.href = 'javascript:;'; allBtn.className = 'kfc-box-act kfc-box-all';
+			allBtn.dataset.kfcBoxId = hzlv; allBtn.dataset.kfcBoxMode = 'all';
+			allBtn.textContent = '全开'; allBtn.title = '依次打开当前全部' + label;
 
-			td.appendChild(sep1);
-			td.appendChild(customBtn);
-			td.appendChild(sep2);
-			td.appendChild(allBtn);
-			actButtons.push(customBtn, allBtn);
+			td.appendChild(sep1); td.appendChild(customBtn); td.appendChild(sep2); td.appendChild(allBtn);
+			boxActButtons.push(customBtn, allBtn);
 		});
 
-		if (!actButtons.length) return;
-
-		// 在 #boxtext 所在行之前插入批量开盒控制栏
 		var barRow = document.createElement('tr');
 		barRow.id = 'kfc-mybp-bar-row';
 		var barTd = document.createElement('td');
@@ -8945,14 +9854,15 @@ html body .k_tl_row.kfc-kfol-follow {
 		barTd.innerHTML =
 			'<div class="kfc-mybp-bar" id="kfc-mybp-bar">' +
 				'<label>批量数量 <input type="number" id="kfc-mybp-qty" min="1" max="999" value="10"></label>' +
-				'<label>间隔 <select id="kfc-mybp-delay">' +
-					'<option value="500" selected>0.5秒（推荐）</option>' +
-					'<option value="300">0.3秒</option>' +
-					'<option value="1000">1秒</option>' +
+				'<label>全局间隔 <select id="kfc-mybp-delay">' +
+					'<option value="300"' + (prefs.delayMs === 300 ? ' selected' : '') + '>0.3秒</option>' +
+					'<option value="500"' + (prefs.delayMs === 500 ? ' selected' : '') + '>0.5秒（推荐）</option>' +
+					'<option value="1000"' + (prefs.delayMs === 1000 ? ' selected' : '') + '>1秒</option>' +
 				'</select></label>' +
-				'<span class="kfc-mybp-status" id="kfc-mybp-status">就绪：点击上方「批量」按设定数量开盒，「全开」打开该类全部</span>' +
+				'<button type="button" class="kfc-mini-btn kfc-primary" id="kfc-mybp-open-multi">一键全开多种</button>' +
+				'<span class="kfc-mybp-status" id="kfc-mybp-status">就绪：单类可点「批量/全开」，或点「一键全开多种」</span>' +
 				'<button type="button" class="kfc-mini-btn" id="kfc-mybp-stop" disabled>停止</button>' +
-				'<button type="button" class="kfc-mini-btn kfc-primary" id="kfc-mybp-reload" style="display:none;">刷新背包</button>' +
+				'<button type="button" class="kfc-mini-btn kfc-primary" id="kfc-mybp-reload" style="display:none;">拉取最新背包</button>' +
 			'</div>';
 		barRow.appendChild(barTd);
 
@@ -8960,21 +9870,22 @@ html body .k_tl_row.kfc-kfol-follow {
 		if (boxTextRow && boxTextRow.parentNode) {
 			boxTextRow.parentNode.insertBefore(barRow, boxTextRow);
 		} else {
-			var tbody = boxTable.tBodies[0] || boxTable;
-			tbody.appendChild(barRow);
+			(boxTable.tBodies[0] || boxTable).appendChild(barRow);
 		}
 
 		var qtyInput = barRow.querySelector('#kfc-mybp-qty');
 		var delaySelect = barRow.querySelector('#kfc-mybp-delay');
-		var statusEl = barRow.querySelector('#kfc-mybp-status');
-		var stopBtn = barRow.querySelector('#kfc-mybp-stop');
-		var reloadBtn = barRow.querySelector('#kfc-mybp-reload');
+		var openMultiBtn = barRow.querySelector('#kfc-mybp-open-multi');
+		var boxStatusEl = barRow.querySelector('#kfc-mybp-status');
+		var boxStopBtn = barRow.querySelector('#kfc-mybp-stop');
+		var boxReloadBtn = barRow.querySelector('#kfc-mybp-reload');
 
-		var isRunning = false;
-		var stopRequested = false;
-		var stopRe = /(盒子不足|没有.*盒子|不足，请刷新|安全验证|safeid|请先登录|还未登录|无权|背包已满|超过上限|已达上限|操作过于频繁|请求错误|参数错误|打开失败)/i;
+		delaySelect.addEventListener('change', function () {
+			prefs.delayMs = getCurrentDelay();
+			saveIgPrefs(prefs);
+		});
 
-		function getEntryCount(entry) {
+		function getBoxCount(entry) {
 			if (entry.countSpan) {
 				var n = parseInt((entry.countSpan.textContent || '').trim(), 10);
 				if (!isNaN(n)) return n;
@@ -8985,207 +9896,3059 @@ html body .k_tl_row.kfc-kfol-follow {
 			}
 			return 0;
 		}
-
-		function setEntryCount(entry, n) {
-			var safeN = Math.max(0, n);
-			if (entry.countSpan) {
-				entry.countSpan.textContent = String(safeN);
-			}
+		function setBoxCount(entry, n) {
+			if (entry.countSpan) entry.countSpan.textContent = String(Math.max(0, n));
 		}
 
-		function setButtonsDisabled(disabled) {
-			actButtons.forEach(function (btn) {
-				if (disabled) btn.classList.add('kfc-disabled');
-				else btn.classList.remove('kfc-disabled');
-			});
-			dkhzLinks.forEach(function (lnk) {
-				if (disabled) lnk.classList.add('kfc-disabled');
-				else lnk.classList.remove('kfc-disabled');
-			});
+		function setBoxUiDisabled(disabled) {
+			boxActButtons.forEach(function (b) { b.classList.toggle('kfc-disabled', disabled); });
+			dkhzLinks.forEach(function (l) { l.classList.toggle('kfc-disabled', disabled); });
 			qtyInput.disabled = disabled;
-			delaySelect.disabled = disabled;
-			stopBtn.disabled = !disabled;
+			openMultiBtn.disabled = disabled;
+			boxStopBtn.disabled = !disabled;
 		}
 
-		function ensureResultUI() {
-			if (!boxTextEl) return { sumEl: null, logEl: null };
-			boxTextEl.innerHTML = '';
-			var sumEl = document.createElement('div');
-			sumEl.className = 'kfc-mybp-sum';
-			var logEl = document.createElement('div');
-			logEl.className = 'kfc-mybp-log';
-			boxTextEl.appendChild(sumEl);
-			boxTextEl.appendChild(logEl);
-			return { sumEl: sumEl, logEl: logEl };
-		}
+		var boxStopRe = /(盒子不足|没有.*盒子|不足，请刷新|安全验证|错误的安全码|safeid|请先登录|还未登录|无权|背包已满|超过上限|已达上限|操作过于频繁|请求错误|参数错误|打开失败)/i;
 
-		function appendLog(logEl, text, isErr) {
-			if (!logEl) return;
-			var line = document.createElement('div');
-			line.className = 'kfc-mybp-log-line' + (isErr ? ' kfc-err' : '');
-			line.textContent = text;
-			logEl.appendChild(line);
-			logEl.scrollTop = logEl.scrollHeight;
-		}
-
-		function runBatch(hzlv, mode) {
-			if (isRunning) {
-				showToast('正在批量开盒中，请等待完成或先点击「停止」。');
+		function runBoxQueue(queueItems, autoPullAfter, chainOpts) {
+			if (activeTask) {
+				showToast('当前正在执行「' + activeTask.name + '」，请等待完成或先点击停止。');
 				return;
 			}
-			var entry = entries[hzlv];
-			if (!entry) return;
-
-			var safeid = extractMyBpSafeId();
+			var safeid = extractIgSafeId();
 			if (!safeid) {
-				statusEl.textContent = '未检测到页面 safeid，无法发送开盒请求，请刷新页面重试。';
+				boxStatusEl.textContent = '未检测到页面 safeid，请刷新页面重试。';
 				showToast('未检测到 safeid，请刷新页面后重试。');
 				return;
 			}
-
-			var curCount = getEntryCount(entry);
-			if (curCount <= 0) {
-				statusEl.textContent = '当前没有可打开的【' + entry.label + '】。';
-				if (boxTextEl) boxTextEl.textContent = '当前没有可打开的【' + entry.label + '】（剩余 0 个）。';
+			// 过滤掉剩余 0 个的条目
+			var plan = [];
+			var totalTarget = 0;
+			for (var q = 0; q < queueItems.length; q++) {
+				var ent = boxEntries[queueItems[q].id];
+				if (!ent) continue;
+				var avail = getBoxCount(ent);
+				var want = Math.min(queueItems[q].count, avail);
+				if (want > 0) {
+					plan.push({ entry: ent, count: want, done: 0 });
+					totalTarget += want;
+				}
+			}
+			if (!plan.length) {
+				boxStatusEl.textContent = '所选盒子当前剩余数量均为 0。';
+				if (boxTextEl) boxTextEl.textContent = '所选盒子当前剩余数量均为 0。';
 				return;
 			}
 
-			var target = curCount;
-			if (mode === 'custom') {
-				var reqQty = parseInt(qtyInput.value, 10);
-				if (isNaN(reqQty) || reqQty <= 0) {
-					statusEl.textContent = '请输入有效的批量数量（≥ 1）。';
-					qtyInput.focus();
-					return;
+			var stopRequested = false;
+			activeTask = {
+				name: '批量开盒',
+				stopFn: function () {
+					stopRequested = true;
+					boxStopBtn.disabled = true;
+					boxStatusEl.textContent = '正在停止，等待当前请求返回…';
 				}
-				target = Math.min(reqQty, curCount);
-			}
+			};
+			setBoxUiDisabled(true);
+			boxReloadBtn.style.display = 'none';
 
-			var delayMs = Math.max(150, parseInt(delaySelect.value, 10) || 500);
-			isRunning = true;
-			stopRequested = false;
-			setButtonsDisabled(true);
-			reloadBtn.style.display = 'none';
-
-			var ui = ensureResultUI();
+			var ui = boxTextEl ? makeLogBox(boxTextEl) : { sumEl: null, logEl: null };
 			var opened = 0;
 			var stopReason = '';
-			var rewardMap = {};
+			var stats = { kfb: 0, exp: 0, arm: 0, item: 0 };
+			var planIdx = 0;
 
 			function updateSummary(done) {
-				var left = getEntryCount(entry);
 				var parts = [];
-				Object.keys(rewardMap).forEach(function (k) {
-					parts.push(k + ' ×' + rewardMap[k]);
-				});
-				var head = (done ? '批量开盒结束：' : '正在批量开盒：') +
-					'【' + entry.label + '】成功 ' + opened + ' / ' + target + ' 个（剩余 ' + left + ' 个）';
+				if (stats.kfb) parts.push('KFB +' + stats.kfb);
+				if (stats.exp) parts.push('经验 +' + stats.exp);
+				if (stats.arm) parts.push('装备 ×' + stats.arm);
+				if (stats.item) parts.push('道具 ×' + stats.item);
+				var curLabel = plan[planIdx] ? plan[planIdx].entry.label : plan[plan.length - 1].entry.label;
+				var head = (done ? '批量开盒结束：' : '正在开【' + curLabel + '】：') +
+					'成功 ' + opened + ' / ' + totalTarget + ' 个';
 				if (stopReason) head += ' — ' + stopReason;
-				if (ui.sumEl) {
-					ui.sumEl.textContent = head + (parts.length ? '｜汇总：' + parts.join('，') : '');
-				}
-				statusEl.textContent = head;
+				if (ui.sumEl) ui.sumEl.textContent = head + (parts.length ? '｜汇总：' + parts.join('，') : '');
+				boxStatusEl.textContent = head;
 			}
 
-			function recordReward(plain) {
-				var kfbMatch = plain.match(/(\d+)\s*KFB/i);
-				if (kfbMatch) {
-					rewardMap['KFB'] = (rewardMap['KFB'] || 0) + parseInt(kfbMatch[1], 10);
-				}
-				var expMatch = plain.match(/(\d+)\s*(?:点)?(?:神秘)?经验/);
-				if (expMatch) {
-					rewardMap['经验'] = (rewardMap['经验'] || 0) + parseInt(expMatch[1], 10);
-				}
+			function recordBoxReward(plain) {
+				var kfbM = plain.match(/(\d+)\s*KFB/i);
+				if (kfbM) stats.kfb += parseInt(kfbM[1], 10);
+				var expM = plain.match(/(\d+)\s*(?:点)?(?:神秘)?经验/);
+				if (expM) stats.exp += parseInt(expM[1], 10);
+				if (/装备|长剑|短弓|法杖|铠甲|皮甲|布甲|项链/.test(plain)) stats.arm += 1;
+				else if (/漫画|钥匙|CD|优惠卷|消逝之药|碎片|告白信|压缩包|钱包|棒棒糖|道具/.test(plain)) stats.item += 1;
 			}
 
 			function finish() {
-				isRunning = false;
-				setButtonsDisabled(false);
-				if (opened > 0) reloadBtn.style.display = 'inline-block';
+				activeTask = null;
+				setBoxUiDisabled(false);
+				if (opened > 0) boxReloadBtn.style.display = 'inline-block';
 				updateSummary(true);
+				var hasChain = chainOpts && (chainOpts.smelt || chainOpts.use || chainOpts.sell);
+				if ((opened > 0 || hasChain) && (autoPullAfter || hasChain)) {
+					fetchNextMyBpObjects('both', function (added) {
+						if (added.arms || added.items) {
+							showToast('已自动拉取最新背包（装备 +' + added.arms + '，道具 +' + added.items + '）');
+						}
+						if (!hasChain || stopRequested) return;
+						var steps = [];
+						if (chainOpts.smelt && runSmeltArmsFn) {
+							steps.push(function (next) {
+								var tSet = {};
+								(prefs.smeltTypes || []).forEach(function (n) { tSet[n] = true; });
+								runSmeltArmsFn({ typeSet: tSet, skipMemo: prefs.skipMemoOnSmelt !== false }, next);
+							});
+						}
+						if (chainOpts.use && runItemBatchFn) {
+							steps.push(function (next) {
+								var uSet = {};
+								(prefs.useItemTypes || []).forEach(function (n) { uSet[n] = true; });
+								runItemBatchFn('use', { typeSet: uSet }, next);
+							});
+						}
+						if (chainOpts.sell && runItemBatchFn) {
+							steps.push(function (next) {
+								var sSet = {};
+								(prefs.sellItemTypes || []).forEach(function (n) { sSet[n] = true; });
+								runItemBatchFn('sell', { typeSet: sSet }, next);
+							});
+						}
+						var sIdx = 0;
+						function runNextChain(wasStopped) {
+							if (wasStopped || sIdx >= steps.length) {
+								if (!wasStopped && steps.length) showToast('开盒一条龙全部执行完毕！', 4000);
+								return;
+							}
+							var fn = steps[sIdx++];
+							setTimeout(function () { fn(runNextChain); }, getCurrentDelay());
+						}
+						runNextChain(false);
+					});
+				}
 			}
 
-			function step(index) {
-				if (stopRequested) {
-					stopReason = '已手动停止';
-					finish();
-					return;
-				}
-				if (index >= target) {
-					stopReason = '全部完成';
-					finish();
-					return;
-				}
+			function nextStep() {
+				if (stopRequested) { stopReason = '已手动停止'; finish(); return; }
+				while (planIdx < plan.length && plan[planIdx].done >= plan[planIdx].count) planIdx++;
+				if (planIdx >= plan.length) { stopReason = '全部完成'; finish(); return; }
+				var cur = plan[planIdx];
 				updateSummary(false);
 
-				fetch(location.origin + '/kf_fw_ig_mybpdt.php', {
-					method: 'POST',
-					credentials: 'same-origin',
-					headers: {
-						'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
-						'X-Requested-With': 'XMLHttpRequest'
-					},
-					body: 'do=3&id=' + encodeURIComponent(hzlv) + '&safeid=' + encodeURIComponent(safeid)
-				})
-					.then(function (res) {
-						if (!res.ok) throw new Error('HTTP ' + res.status);
-						return res.text();
-					})
+				postIgForm('kf_fw_ig_mybpdt.php', { do: '3', id: cur.entry.id, safeid: safeid })
 					.then(function (raw) {
 						var plain = parsePlainText(raw);
 						if (!plain) {
 							stopReason = '服务器返回为空，已自动中止';
-							appendLog(ui.logEl, '#' + (index + 1) + ' [中止] 服务器返回为空', true);
+							appendLogLine(ui.logEl, '#' + (opened + 1) + ' [中止] 服务器返回为空', true);
 							finish();
 							return;
 						}
-						if (stopRe.test(plain)) {
-							stopReason = '触发中止条件：' + plain;
-							appendLog(ui.logEl, '#' + (index + 1) + ' [中止] ' + plain, true);
+						if (boxStopRe.test(plain)) {
+							if (/盒子不足|没有.*盒子/.test(plain) && planIdx < plan.length - 1) {
+								appendLogLine(ui.logEl, '[' + cur.entry.label + '] ' + plain + '，切换下一类', true);
+								setBoxCount(cur.entry, 0);
+								cur.done = cur.count;
+								setTimeout(nextStep, getCurrentDelay());
+								return;
+							}
+							stopReason = '触发中止：' + plain;
+							appendLogLine(ui.logEl, '#' + (opened + 1) + ' [中止] ' + plain, true);
 							finish();
 							return;
 						}
-						opened += 1;
-						setEntryCount(entry, getEntryCount(entry) - 1);
-						recordReward(plain);
-						appendLog(ui.logEl, '#' + opened + ' ' + plain, false);
+						opened++;
+						cur.done++;
+						setBoxCount(cur.entry, getBoxCount(cur.entry) - 1);
+						recordBoxReward(plain);
+						appendLogLine(ui.logEl, '#' + opened + ' [' + cur.entry.label + '] ' + plain, false);
 						updateSummary(false);
-
-						if (opened >= target || stopRequested) {
-							stopReason = stopRequested ? '已手动停止' : '全部完成';
-							finish();
-						} else {
-							setTimeout(function () { step(index + 1); }, delayMs);
-						}
+						setTimeout(nextStep, getCurrentDelay());
 					})
 					.catch(function (err) {
 						stopReason = '请求异常：' + (err && err.message ? err.message : '网络错误');
-						appendLog(ui.logEl, '#' + (index + 1) + ' [错误] ' + stopReason, true);
+						appendLogLine(ui.logEl, '#' + (opened + 1) + ' [错误] ' + stopReason, true);
 						finish();
 					});
 			}
 
-			step(0);
+			nextStep();
 		}
 
-		actButtons.forEach(function (btn) {
+		boxActButtons.forEach(function (btn) {
 			btn.addEventListener('click', function (e) {
 				e.preventDefault();
-				runBatch(btn.dataset.kfcBoxId, btn.dataset.kfcBoxMode);
+				var id = btn.dataset.kfcBoxId;
+				var ent = boxEntries[id];
+				if (!ent) return;
+				var avail = getBoxCount(ent);
+				var cnt = avail;
+				if (btn.dataset.kfcBoxMode === 'custom') {
+					var req = parseInt(qtyInput.value, 10);
+					if (isNaN(req) || req <= 0) {
+						boxStatusEl.textContent = '请输入有效的批量数量（≥ 1）。';
+						qtyInput.focus();
+						return;
+					}
+					cnt = Math.min(req, avail);
+				}
+				runBoxQueue([{ id: id, count: cnt }], true);
 			});
 		});
 
+		openMultiBtn.addEventListener('click', function () {
+			var rowsHtml = '';
+			IG_BOX_TYPES.forEach(function (bt) {
+				var ent = boxEntries[bt.id];
+				var cnt = ent ? getBoxCount(ent) : 0;
+				rowsHtml +=
+					'<label style="display:flex;align-items:center;gap:6px;padding:3px 0;">' +
+						'<input type="checkbox" name="kfc-mb-chk" value="' + bt.id + '"' + (cnt > 0 ? ' checked' : '') + '> ' +
+						'<b>' + bt.name + '</b>（当前剩余 ' + cnt + ' 个）' +
+					'</label>';
+			});
+			var body =
+				'<div style="margin-bottom:6px;">选择要依次全部打开的盒子种类：</div>' +
+				'<div>' + rowsHtml + '</div>' +
+				'<hr style="border:none;border-top:1px dashed #CCCCFF;margin:8px 0;">' +
+				'<div style="margin-bottom:4px;font-weight:bold;">开盒后一条龙自动操作（使用各自上次保存的预设种类）：</div>' +
+				'<label style="display:flex;align-items:center;gap:6px;padding:2px 0;">' +
+					'<input type="checkbox" id="kfc-mb-autopull" checked> 开完自动拉取最新装备与道具背包' +
+				'</label>' +
+				'<label style="display:flex;align-items:center;gap:6px;padding:2px 0;">' +
+					'<input type="checkbox" id="kfc-mb-csmelt"' + (prefs.chainSmelt ? ' checked' : '') + '> 串联：按预设批量熔炼装备（默认跳过传奇与备注装备，共 ' + (prefs.smeltTypes || []).length + ' 种）' +
+				'</label>' +
+				'<label style="display:flex;align-items:center;gap:6px;padding:2px 0;">' +
+					'<input type="checkbox" id="kfc-mb-cuse"' + (prefs.chainUse ? ' checked' : '') + '> 串联：按预设批量使用道具（共 ' + (prefs.useItemTypes || []).length + ' 种）' +
+				'</label>' +
+				'<label style="display:flex;align-items:center;gap:6px;padding:2px 0;">' +
+					'<input type="checkbox" id="kfc-mb-csell"' + (prefs.chainSell ? ' checked' : '') + '> 串联：按预设批量出售道具（共 ' + (prefs.sellItemTypes || []).length + ' 种）' +
+				'</label>';
+			var footer =
+				'<button type="button" class="kfc-mini-btn kfc-primary" id="kfc-mb-go">开始全开</button>' +
+				'<button type="button" class="kfc-mini-btn" data-kfc-close="1">取消</button>';
+			var modal = createIgModal('一键全开多种盒子（支持开盒一条龙）', body, footer);
+			modal.mask.querySelector('#kfc-mb-go').addEventListener('click', function () {
+				var q = [];
+				modal.mask.querySelectorAll('input[name="kfc-mb-chk"]:checked').forEach(function (chk) {
+					var ent = boxEntries[chk.value];
+					if (ent) q.push({ id: chk.value, count: getBoxCount(ent) });
+				});
+				var autoPull = !!modal.mask.querySelector('#kfc-mb-autopull').checked;
+				var cSmelt = !!modal.mask.querySelector('#kfc-mb-csmelt').checked;
+				var cUse = !!modal.mask.querySelector('#kfc-mb-cuse').checked;
+				var cSell = !!modal.mask.querySelector('#kfc-mb-csell').checked;
+				prefs.chainSmelt = cSmelt;
+				prefs.chainUse = cUse;
+				prefs.chainSell = cSell;
+				saveIgPrefs(prefs);
+				modal.close();
+				if (q.length) runBoxQueue(q, autoPull, { smelt: cSmelt, use: cUse, sell: cSell });
+			});
+		});
+
+		boxStopBtn.addEventListener('click', requestStopActive);
+		boxReloadBtn.addEventListener('click', function () {
+			fetchNextMyBpObjects('both', function (added) {
+				showToast('背包已刷新（新拉取装备 ' + added.arms + ' 件，道具 ' + added.items + ' 件）');
+			});
+		});
+
+		/* ---------- B. 装备背包增强（标注无效从属性/备注/排序/熔炼所选/按种类批量熔炼/最终加成） ---------- */
+		var armUi = null;
+		function enhanceArmRow(tr) {
+			if (!tr || tr.dataset.kfcArmInit === '1') return;
+			// 识别「装备中」行（<tr id="wp_xxx"><td colspan="3">（装备中）...）
+			if (tr.id && /^wp_\d+$/.test(tr.id) && tr.cells.length === 1 && (tr.textContent || '').indexOf('（装备中）') !== -1) {
+				var eqId = tr.id.replace('wp_', '');
+				var eqTd = tr.cells[0];
+				var eqMeta = parseArmMetaFromHtml(eqTd.innerHTML);
+				tr.dataset.kfcArmInit = '1';
+				tr.dataset.kfcArmId = eqId;
+				tr.dataset.kfcArmName = eqMeta.fullName;
+				tr.dataset.kfcArmGroup = eqMeta.group;
+				tr.dataset.kfcArmClass = eqMeta.armClass;
+				tr.dataset.kfcArmEquipped = '1';
+				tr.classList.add('kfc-arm-equipped');
+
+				var eqHtml = eqMeta.highlightedHtml.replace('（装备中）', '<span class="kfc-arm-badge">装备中</span><i class="kfc-arm-id">[ID:' + eqId + ']</i>');
+				eqTd.innerHTML = eqHtml;
+				appendArmBadges(eqTd, eqId, eqMeta);
+				return;
+			}
+			// 识别普通未装备行（<tr><td id="wp_xxx">装备</td><td>熔炼</td><td>名称...</td></tr>）
+			var wpTd = tr.querySelector('td[id^="wp_"]');
+			if (!wpTd || tr.cells.length < 3) return;
+			var armId = wpTd.id.replace('wp_', '');
+			var descTd = tr.cells[2];
+			var meta = parseArmMetaFromHtml(descTd.innerHTML);
+
+			tr.dataset.kfcArmInit = '1';
+			tr.dataset.kfcArmId = armId;
+			tr.dataset.kfcArmName = meta.fullName;
+			tr.dataset.kfcArmGroup = meta.group;
+			tr.dataset.kfcArmClass = meta.armClass;
+			tr.dataset.kfcArmEquipped = '0';
+
+			if (!wpTd.querySelector('.kfc-arm-chk')) {
+				var chk = document.createElement('input');
+				chk.type = 'checkbox';
+				chk.className = 'kfc-ig-chk kfc-arm-chk';
+				chk.value = armId;
+				wpTd.insertBefore(chk, wpTd.firstChild);
+			}
+			descTd.innerHTML = '<i class="kfc-arm-id">[ID:' + armId + ']</i>' + meta.highlightedHtml;
+			appendArmBadges(descTd, armId, meta);
+		}
+
+		function appendArmBadges(td, armId, meta) {
+			// 在第一行（名称后、第一个 <br> 前）插入有效从属性计数与备注按钮
+			var firstBr = td.querySelector('br');
+			var frag = document.createDocumentFragment();
+			if (meta.totalSub > 0) {
+				var sc = document.createElement('span');
+				sc.className = 'kfc-arm-score' + (meta.validSub >= 6 || meta.validSub === meta.totalSub ? ' is-good' : '');
+				sc.textContent = '有效 ' + meta.validSub + '/' + meta.totalSub;
+				sc.title = '与主属性匹配并生效的从属性数量';
+				frag.appendChild(sc);
+			}
+			var memoSpan = document.createElement('span');
+			memoSpan.className = 'kfc-arm-memo';
+			memoSpan.dataset.kfcMemoId = armId;
+			var curMemo = prefs.armMemos[armId] || '';
+			memoSpan.textContent = curMemo ? ('备注: ' + curMemo) : '';
+			memoSpan.style.display = curMemo ? '' : 'none';
+			frag.appendChild(memoSpan);
+
+			var memoBtn = document.createElement('a');
+			memoBtn.href = 'javascript:;';
+			memoBtn.className = 'kfc-arm-memo-btn';
+			memoBtn.textContent = curMemo ? '[改备注]' : '[备注]';
+			memoBtn.title = '添加备注后，按种类批量熔炼将默认保护跳过该装备';
+			memoBtn.addEventListener('click', function (e) {
+				e.preventDefault();
+				var val = prompt('请输入装备 [ID:' + armId + '] ' + (meta.fullName || '') + ' 的备注（留空删除备注）：', prefs.armMemos[armId] || '');
+				if (val === null) return;
+				val = val.trim();
+				if (val) prefs.armMemos[armId] = val;
+				else delete prefs.armMemos[armId];
+				saveIgPrefs(prefs);
+				memoSpan.textContent = val ? ('备注: ' + val) : '';
+				memoSpan.style.display = val ? '' : 'none';
+				memoBtn.textContent = val ? '[改备注]' : '[备注]';
+			});
+			frag.appendChild(memoBtn);
+
+			if (firstBr && firstBr.parentNode === td) td.insertBefore(frag, firstBr);
+			else td.appendChild(frag);
+		}
+
+		function getArmDataRows() {
+			if (!armTable) return [];
+			var out = [];
+			armTable.querySelectorAll('tr[data-kfc-arm-id]').forEach(function (tr) { out.push(tr); });
+			return out;
+		}
+
+		function sortArmTable(mode) {
+			if (!armTable) return;
+			var rows = getArmDataRows();
+			if (rows.length < 2) return;
+			var tbody = rows[0].parentNode;
+			var footRow = tbody.querySelector('tr:last-child');
+			var hasFoot = footRow && !footRow.dataset.kfcArmId && (footRow.textContent || '').indexOf('不显示超过') !== -1;
+			rows.sort(function (a, b) {
+				var eqA = a.dataset.kfcArmEquipped === '1' ? 0 : 1;
+				var eqB = b.dataset.kfcArmEquipped === '1' ? 0 : 1;
+				if (eqA !== eqB) return eqA - eqB;
+				if (mode === 'group') {
+					var gA = IG_ARM_GROUPS.indexOf(a.dataset.kfcArmGroup);
+					var gB = IG_ARM_GROUPS.indexOf(b.dataset.kfcArmGroup);
+					if (gA < 0) gA = 99;
+					if (gB < 0) gB = 99;
+					if (gA !== gB) return gA - gB;
+				}
+				return parseInt(b.dataset.kfcArmId, 10) - parseInt(a.dataset.kfcArmId, 10);
+			});
+			rows.forEach(function (r) {
+				if (hasFoot) tbody.insertBefore(r, footRow);
+				else tbody.appendChild(r);
+			});
+			showToast(mode === 'group' ? '已按装备组别排序（装备中置顶）' : '已按装备 ID 降序排列');
+		}
+
+		if (armTable) {
+			armTable.querySelectorAll('tr').forEach(enhanceArmRow);
+
+			var armBar = document.createElement('div');
+			armBar.className = 'kfc-ig-bar';
+			armBar.id = 'kfc-ig-arm-bar';
+			armBar.innerHTML =
+				'<button type="button" class="kfc-mini-btn" data-act="sel-all">全选</button>' +
+				'<button type="button" class="kfc-mini-btn" data-act="sel-inv">反选</button>' +
+				'<button type="button" class="kfc-mini-btn" data-act="sort-group">按组别排序</button>' +
+				'<button type="button" class="kfc-mini-btn" data-act="sort-id">按ID排序</button>' +
+				'<button type="button" class="kfc-mini-btn" data-act="pull">拉取下一批</button>' +
+				'<button type="button" class="kfc-mini-btn" data-act="final" title="临时穿戴读取最终加成并自动还原（请勿在战斗途中使用）">显示最终加成</button>' +
+				'<button type="button" class="kfc-mini-btn kfc-ig-danger" data-act="smelt-sel">熔炼所选</button>' +
+				'<button type="button" class="kfc-mini-btn kfc-ig-danger" data-act="smelt-batch">按种类批量熔炼</button>' +
+				'<button type="button" class="kfc-mini-btn" data-act="stop" disabled>停止</button>' +
+				'<span class="kfc-mybp-status" data-role="status">提示：勾选装备可「熔炼所选」，或点「按种类批量熔炼」自动翻批清空</span>';
+			var armResWrap = document.createElement('div');
+			armResWrap.className = 'kfc-ig-reswrap';
+			armTable.parentNode.insertBefore(armBar, armTable.nextSibling);
+			armBar.parentNode.insertBefore(armResWrap, armBar.nextSibling);
+
+			var armStatusEl = armBar.querySelector('[data-role="status"]');
+			var armStopBtn = armBar.querySelector('[data-act="stop"]');
+			armUi = { bar: armBar, resWrap: armResWrap, statusEl: armStatusEl, stopBtn: armStopBtn };
+
+			function setArmBusy(busy) {
+				armBar.querySelectorAll('button[data-act]').forEach(function (b) {
+					if (b.dataset.act === 'stop') b.disabled = !busy;
+					else b.disabled = busy;
+				});
+			}
+
+			function runSmeltArms(opts, onComplete) {
+				// opts: { idList: [...] } 或 { typeSet: {name:true}, skipMemo: true }
+				if (activeTask) {
+					showToast('当前正在执行「' + activeTask.name + '」，请等待完成或先点击停止。');
+					if (typeof onComplete === 'function') onComplete(true);
+					return;
+				}
+				var safeid = extractIgSafeId();
+				if (!safeid) {
+					armStatusEl.textContent = '未检测到 safeid，请刷新页面重试。';
+					if (typeof onComplete === 'function') onComplete(true);
+					return;
+				}
+				var stopRequested = false;
+				activeTask = {
+					name: '批量熔炼装备',
+					stopFn: function () {
+						stopRequested = true;
+						armStopBtn.disabled = true;
+						armStatusEl.textContent = '正在停止熔炼，等待当前请求完成…';
+					}
+				};
+				setArmBusy(true);
+				var ui = makeLogBox(armResWrap);
+				var totalDone = 0;
+				var totalExp = 0;
+				var classExp = { '武器': 0, '护甲': 0, '项链': 0, '其他': 0 };
+				var stopReason = '';
+				var triedIds = {};
+
+				function updateSum(finished) {
+					var parts = [];
+					if (classExp['武器']) parts.push('武器经验 +' + classExp['武器']);
+					if (classExp['护甲']) parts.push('护甲经验 +' + classExp['护甲']);
+					if (classExp['项链']) parts.push('项链经验 +' + classExp['项链']);
+					if (!parts.length && totalExp) parts.push('总经验 +' + totalExp);
+					var txt = (finished ? '批量熔炼结束：' : '正在批量熔炼：') +
+						'已熔炼 ' + totalDone + ' 件' + (parts.length ? '｜' + parts.join('，') : '') +
+						(stopReason ? ' — ' + stopReason : '');
+					ui.sumEl.textContent = txt;
+					armStatusEl.textContent = txt;
+				}
+
+				function finish() {
+					activeTask = null;
+					setArmBusy(false);
+					updateSum(true);
+					if (typeof onComplete === 'function') onComplete(stopRequested);
+				}
+
+				function collectBatch() {
+					var list = [];
+					getArmDataRows().forEach(function (tr) {
+						if (tr.dataset.kfcArmEquipped === '1') return;
+						var id = tr.dataset.kfcArmId;
+						if (!id || triedIds[id]) return;
+						var name = tr.dataset.kfcArmName || '';
+						if (opts.idList) {
+							if (opts.idList.indexOf(id) !== -1) list.push({ tr: tr, id: id, name: name, armClass: tr.dataset.kfcArmClass || '其他' });
+						} else if (opts.typeSet) {
+							if (opts.skipMemo && prefs.armMemos[id]) return;
+							if (opts.typeSet[name]) list.push({ tr: tr, id: id, name: name, armClass: tr.dataset.kfcArmClass || '其他' });
+						}
+					});
+					return list;
+				}
+
+				function runBatchList(batch, idx) {
+					if (stopRequested) { stopReason = '已手动停止'; finish(); return; }
+					if (idx >= batch.length) {
+						if (opts.typeSet) {
+							armStatusEl.textContent = '当前批次已熔完，正在自动拉取下一批隐藏装备…';
+							fetchNextMyBpObjects('arm', function (added) {
+								if (stopRequested) { stopReason = '已手动停止'; finish(); return; }
+								var nextBatch = collectBatch();
+								if (nextBatch.length > 0) {
+									appendLogLine(ui.logEl, '--- 自动拉取新装备 ' + added.arms + ' 件，继续熔炼匹配项 (' + nextBatch.length + ' 件) ---', false);
+									setTimeout(function () { runBatchList(nextBatch, 0); }, getCurrentDelay());
+								} else {
+									stopReason = '所有匹配装备已清空';
+									finish();
+								}
+							});
+						} else {
+							stopReason = '所选装备已全部熔炼完毕';
+							fetchNextMyBpObjects('arm');
+							finish();
+						}
+						return;
+					}
+
+					var item = batch[idx];
+					triedIds[item.id] = true;
+					updateSum(false);
+					postIgForm('kf_fw_ig_mybpdt.php', { do: '5', id: item.id, safeid: safeid })
+						.then(function (raw) {
+							var plain = parsePlainText(raw);
+							if (/错误的安全码|请先登录|安全验证/.test(plain)) {
+								stopReason = plain;
+								appendLogLine(ui.logEl, '[中止] ' + plain, true);
+								finish();
+								return;
+							}
+							if (/操作过快|频繁/.test(plain)) {
+								delete triedIds[item.id];
+								appendLogLine(ui.logEl, '[提示] 操作过快，稍候自动重试 ID:' + item.id, true);
+								setTimeout(function () { runBatchList(batch, idx); }, Math.max(1000, getCurrentDelay() * 2));
+								return;
+							}
+							var expM = plain.match(/获得对应装备经验\[\+(\d+)\]/);
+							if (expM) {
+								var gain = parseInt(expM[1], 10);
+								totalDone++;
+								totalExp += gain;
+								classExp[item.armClass] = (classExp[item.armClass] || 0) + gain;
+								if (prefs.armMemos[item.id]) {
+									delete prefs.armMemos[item.id];
+									saveIgPrefs(prefs);
+								}
+							} else if (/装备消失|成功/.test(plain)) {
+								totalDone++;
+							}
+							appendLogLine(ui.logEl, '#' + totalDone + ' [' + (item.name || ('ID:' + item.id)) + '] ' + plain, false);
+							if (item.tr && item.tr.parentNode) item.tr.parentNode.removeChild(item.tr);
+							updateSum(false);
+							setTimeout(function () { runBatchList(batch, idx + 1); }, getCurrentDelay());
+						})
+						.catch(function (err) {
+							appendLogLine(ui.logEl, '[错误] ID:' + item.id + ' ' + (err && err.message || '网络异常'), true);
+							setTimeout(function () { runBatchList(batch, idx + 1); }, getCurrentDelay());
+						});
+				}
+
+				var firstBatch = collectBatch();
+				if (!firstBatch.length) {
+					stopReason = '当前背包没有符合条件的未装备物品';
+					finish();
+					return;
+				}
+				runBatchList(firstBatch, 0);
+			}
+
+			runSmeltArmsFn = runSmeltArms;
+
+			function runShowFinalAddition() {
+				if (activeTask) {
+					showToast('当前正在执行「' + activeTask.name + '」，请等待完成或先点击停止。');
+					return;
+				}
+				var safeid = extractIgSafeId();
+				if (!safeid) { showToast('未检测到 safeid，请刷新页面。'); return; }
+				var targets = [];
+				var checked = armTable.querySelectorAll('.kfc-arm-chk:checked');
+				if (checked.length > 0) {
+					checked.forEach(function (c) {
+						var tr = c.closest('tr[data-kfc-arm-id]');
+						if (tr) targets.push(tr);
+					});
+				} else {
+					getArmDataRows().forEach(function (tr) {
+						if (tr.dataset.kfcArmEquipped !== '1') targets.push(tr);
+					});
+				}
+				if (!targets.length) { showToast('没有可检测的未穿戴装备。'); return; }
+				var oriEquipped = [];
+				getArmDataRows().forEach(function (tr) {
+					if (tr.dataset.kfcArmEquipped === '1') {
+						oriEquipped.push({ id: tr.dataset.kfcArmId, armClass: tr.dataset.kfcArmClass });
+					}
+				});
+				if (!confirm('将依次临时穿戴 ' + targets.length + ' 件装备读取最终加成，结束后自动换回原装备。\n警告：请勿在争夺战斗途中使用此功能！确定继续？')) return;
+
+				var stopRequested = false;
+				activeTask = {
+					name: '读取最终加成',
+					stopFn: function () { stopRequested = true; armStopBtn.disabled = true; }
+				};
+				setArmBusy(true);
+				var idx = 0;
+
+				function restoreOriginals(rIdx) {
+					if (rIdx >= oriEquipped.length) {
+						activeTask = null;
+						setArmBusy(false);
+						armStatusEl.textContent = '最终加成读取完成，已自动还原原有装备。';
+						return;
+					}
+					armStatusEl.textContent = '正在还原原有装备 (' + (rIdx + 1) + '/' + oriEquipped.length + ')…';
+					postIgForm('kf_fw_ig_mybpdt.php', { do: '4', id: oriEquipped[rIdx].id, safeid: safeid })
+						.finally(function () { setTimeout(function () { restoreOriginals(rIdx + 1); }, getCurrentDelay()); });
+				}
+
+				function checkNext() {
+					if (stopRequested || idx >= targets.length) {
+						restoreOriginals(0);
+						return;
+					}
+					var tr = targets[idx];
+					var armId = tr.dataset.kfcArmId;
+					var armClass = tr.dataset.kfcArmClass;
+					armStatusEl.textContent = '正在读取第 ' + (idx + 1) + '/' + targets.length + ' 件装备最终加成 (ID:' + armId + ')…';
+					postIgForm('kf_fw_ig_mybpdt.php', { do: '4', id: armId, safeid: safeid })
+						.then(function () {
+							return fetch(location.origin + '/kf_fw_ig_index.php?t=' + Date.now(), { credentials: 'same-origin' });
+						})
+						.then(function (r) { return r.text(); })
+						.then(function (html) {
+							var re = armClass === '武器' ? />(攻击伤害\+[^<>]+)</ : />(受伤回血\+[^<>]+)</;
+							var m = html.match(re);
+							if (m && tr.cells[2]) {
+								var old = tr.cells[2].querySelector('.kfc-arm-final');
+								if (old) old.remove();
+								var span = document.createElement('span');
+								span.className = 'kfc-arm-final';
+								span.textContent = '最终加成：' + m[1].trim();
+								tr.cells[2].appendChild(span);
+							}
+						})
+						.catch(function () {})
+						.finally(function () {
+							idx++;
+							setTimeout(checkNext, getCurrentDelay());
+						});
+				}
+				checkNext();
+			}
+
+			armBar.addEventListener('click', function (e) {
+				var btn = e.target && e.target.closest ? e.target.closest('button[data-act]') : null;
+				if (!btn) return;
+				var act = btn.dataset.act;
+				if (act === 'sel-all') {
+					armTable.querySelectorAll('.kfc-arm-chk').forEach(function (c) { c.checked = true; });
+				} else if (act === 'sel-inv') {
+					armTable.querySelectorAll('.kfc-arm-chk').forEach(function (c) { c.checked = !c.checked; });
+				} else if (act === 'sort-group') {
+					sortArmTable('group');
+				} else if (act === 'sort-id') {
+					sortArmTable('id');
+				} else if (act === 'pull') {
+					fetchNextMyBpObjects('arm', function (added) {
+						showToast('已拉取装备背包（新增 ' + added.arms + ' 件）');
+					});
+				} else if (act === 'final') {
+					runShowFinalAddition();
+				} else if (act === 'stop') {
+					requestStopActive();
+				} else if (act === 'smelt-sel') {
+					var ids = [];
+					armTable.querySelectorAll('.kfc-arm-chk:checked').forEach(function (c) { ids.push(c.value); });
+					if (!ids.length) { showToast('请先勾选需要熔炼的装备。'); return; }
+					if (!confirm('确定要熔炼所选的 ' + ids.length + ' 件装备吗？熔炼后装备将消失并转化为装备经验。')) return;
+					runSmeltArms({ idList: ids });
+				} else if (act === 'smelt-batch') {
+					var matHtml = '<ul class="kfc-ig-mat">';
+					IG_ARM_GROUPS.forEach(function (grp) {
+						matHtml += '<li><b style="min-width:44px;">' + grp + '：</b>';
+						IG_ARM_PREFIXES.forEach(function (pfx) {
+							var full = pfx + '的' + grp;
+							var checked = prefs.smeltTypes.indexOf(full) !== -1;
+							var warnCol = pfx === '传奇' ? ' style="color:#FF6600;font-weight:bold;"' : '';
+							matHtml += '<label' + warnCol + '><input type="checkbox" name="kfc-sm-type" data-pfx="' + pfx + '" value="' + full + '"' + (checked ? ' checked' : '') + '> ' + pfx + '</label>';
+						});
+						matHtml += '</li>';
+					});
+					matHtml += '</ul>';
+					var body =
+						'<div>选择要批量熔炼的装备种类（熔完当前 10 件将自动拉取后续隐藏装备继续熔炼）：</div>' +
+						matHtml +
+						'<label style="display:flex;align-items:center;gap:6px;margin-top:8px;">' +
+							'<input type="checkbox" id="kfc-sm-skipmemo"' + (prefs.skipMemoOnSmelt ? ' checked' : '') + '> 自动跳过已添加备注的装备（防止误熔极品）' +
+						'</label>';
+					var footer =
+						'<button type="button" class="kfc-mini-btn" id="kfc-sm-nonleg">全选非传奇</button>' +
+						'<button type="button" class="kfc-mini-btn" id="kfc-sm-all">全选</button>' +
+						'<button type="button" class="kfc-mini-btn" id="kfc-sm-inv">反选</button>' +
+						'<button type="button" class="kfc-mini-btn kfc-ig-danger" id="kfc-sm-go">开始批量熔炼</button>' +
+						'<button type="button" class="kfc-mini-btn" data-kfc-close="1">取消</button>';
+					var modal = createIgModal('按种类批量熔炼装备', body, footer);
+					var chks = modal.mask.querySelectorAll('input[name="kfc-sm-type"]');
+					modal.mask.querySelector('#kfc-sm-nonleg').addEventListener('click', function () {
+						chks.forEach(function (c) { c.checked = c.dataset.pfx !== '传奇'; });
+					});
+					modal.mask.querySelector('#kfc-sm-all').addEventListener('click', function () {
+						chks.forEach(function (c) { c.checked = true; });
+					});
+					modal.mask.querySelector('#kfc-sm-inv').addEventListener('click', function () {
+						chks.forEach(function (c) { c.checked = !c.checked; });
+					});
+					modal.mask.querySelector('#kfc-sm-go').addEventListener('click', function () {
+						var selected = [];
+						var typeSet = {};
+						var hasLegend = false;
+						chks.forEach(function (c) {
+							if (c.checked) {
+								selected.push(c.value);
+								typeSet[c.value] = true;
+								if (c.dataset.pfx === '传奇') hasLegend = true;
+							}
+						});
+						if (!selected.length) { showToast('请至少勾选一种装备。'); return; }
+						var skipMemo = !!modal.mask.querySelector('#kfc-sm-skipmemo').checked;
+						prefs.smeltTypes = selected;
+						prefs.skipMemoOnSmelt = skipMemo;
+						saveIgPrefs(prefs);
+						var tip = '确定按所选 ' + selected.length + ' 种规则批量熔炼装备吗？' +
+							(hasLegend ? '\n⚠️ 注意：你勾选了【传奇】品质装备，熔炼后无法恢复！' : '');
+						if (!confirm(tip)) return;
+						modal.close();
+						runSmeltArms({ typeSet: typeSet, skipMemo: skipMemo });
+					});
+				}
+			});
+		}
+
+		/* ---------- C. 道具背包增强（勾选使用/出售 + 按种类批量使用/出售并自动翻批拉取） ---------- */
+		function enhanceItemRow(tr) {
+			if (!tr || tr.dataset.kfcItemInit === '1') return;
+			if (!tr.id || !/^wp_\d+$/.test(tr.id) || tr.cells.length < 3) return;
+			var itemId = tr.id.replace('wp_', '');
+			var nameTd = tr.cells[2];
+			var itemName = (nameTd.textContent || '').trim();
+			if (!itemName) return;
+
+			tr.dataset.kfcItemInit = '1';
+			tr.dataset.kfcItemId = itemId;
+			tr.dataset.kfcItemName = itemName;
+
+			if (!tr.cells[0].querySelector('.kfc-item-chk')) {
+				var chk = document.createElement('input');
+				chk.type = 'checkbox';
+				chk.className = 'kfc-ig-chk kfc-item-chk';
+				chk.value = itemId;
+				tr.cells[0].insertBefore(chk, tr.cells[0].firstChild);
+			}
+			var lv = IG_ITEM_LEVELS[itemName];
+			if (lv && !nameTd.querySelector('.kfc-item-lv')) {
+				var badge = document.createElement('span');
+				badge.className = 'kfc-item-lv';
+				badge.textContent = 'Lv.' + lv;
+				nameTd.insertBefore(badge, nameTd.firstChild);
+			}
+		}
+
+		if (itemTable) {
+			itemTable.querySelectorAll('tr').forEach(enhanceItemRow);
+
+			var itemBar = document.createElement('div');
+			itemBar.className = 'kfc-ig-bar';
+			itemBar.id = 'kfc-ig-item-bar';
+			itemBar.innerHTML =
+				'<button type="button" class="kfc-mini-btn" data-act="sel-all">全选</button>' +
+				'<button type="button" class="kfc-mini-btn" data-act="sel-inv">反选</button>' +
+				'<button type="button" class="kfc-mini-btn" data-act="pull">拉取下一批</button>' +
+				'<button type="button" class="kfc-mini-btn kfc-primary" data-act="use-sel">使用所选</button>' +
+				'<button type="button" class="kfc-mini-btn kfc-ig-danger" data-act="sell-sel">出售所选</button>' +
+				'<button type="button" class="kfc-mini-btn kfc-primary" data-act="use-batch">按种类批量使用</button>' +
+				'<button type="button" class="kfc-mini-btn kfc-ig-danger" data-act="sell-batch">按种类批量出售</button>' +
+				'<button type="button" class="kfc-mini-btn" data-act="stop" disabled>停止</button>' +
+				'<span class="kfc-mybp-status" data-role="status">提示：批量使用/出售将自动翻批拉取超过 20 件的隐藏道具</span>';
+			var itemResWrap = document.createElement('div');
+			itemResWrap.className = 'kfc-ig-reswrap';
+			itemTable.parentNode.insertBefore(itemBar, itemTable.nextSibling);
+			itemBar.parentNode.insertBefore(itemResWrap, itemBar.nextSibling);
+
+			var itemStatusEl = itemBar.querySelector('[data-role="status"]');
+			var itemStopBtn = itemBar.querySelector('[data-act="stop"]');
+
+			function setItemBusy(busy) {
+				itemBar.querySelectorAll('button[data-act]').forEach(function (b) {
+					if (b.dataset.act === 'stop') b.disabled = !busy;
+					else b.disabled = busy;
+				});
+			}
+
+			function getAvailableItemNames() {
+				var set = {};
+				var list = [];
+				IG_ITEM_LIST.forEach(function (n) { set[n] = true; list.push(n); });
+				itemTable.querySelectorAll('tr[data-kfc-item-name]').forEach(function (tr) {
+					var nm = tr.dataset.kfcItemName;
+					if (nm && !set[nm]) { set[nm] = true; list.push(nm); }
+				});
+				return list;
+			}
+
+			function runItemBatch(mode, opts, onComplete) {
+				// mode: 'use' (do=1) | 'sell' (do=2)
+				if (activeTask) {
+					showToast('当前正在执行「' + activeTask.name + '」，请等待完成或先点击停止。');
+					if (typeof onComplete === 'function') onComplete(true);
+					return;
+				}
+				var safeid = extractIgSafeId();
+				if (!safeid) {
+					itemStatusEl.textContent = '未检测到 safeid，请刷新页面重试。';
+					if (typeof onComplete === 'function') onComplete(true);
+					return;
+				}
+				var isUse = mode === 'use';
+				var label = isUse ? '批量使用道具' : '批量出售道具';
+				var stopRequested = false;
+				activeTask = {
+					name: label,
+					stopFn: function () {
+						stopRequested = true;
+						itemStopBtn.disabled = true;
+						itemStatusEl.textContent = '正在停止，等待当前请求返回…';
+					}
+				};
+				setItemBusy(true);
+				var ui = makeLogBox(itemResWrap);
+				var doneCount = 0;
+				var validCount = 0;
+				var invalidCount = 0;
+				var totalKfb = 0;
+				var skippedTypes = {};
+				var triedIds = {};
+				var stopReason = '';
+
+				function updateSum(finished) {
+					var detail = isUse
+						? ('已使用 ' + doneCount + ' 件（有效 ' + validCount + ' / 无效 ' + invalidCount + '）')
+						: ('已出售 ' + doneCount + ' 件｜累计获得 KFB +' + totalKfb);
+					var txt = (finished ? label + '结束：' : '正在' + label + '：') + detail + (stopReason ? ' — ' + stopReason : '');
+					ui.sumEl.textContent = txt;
+					itemStatusEl.textContent = txt;
+				}
+
+				function finish() {
+					activeTask = null;
+					setItemBusy(false);
+					updateSum(true);
+					if (typeof onComplete === 'function') onComplete(stopRequested);
+				}
+
+				function collectBatch() {
+					var list = [];
+					itemTable.querySelectorAll('tr[data-kfc-item-id]').forEach(function (tr) {
+						var id = tr.dataset.kfcItemId;
+						var nm = tr.dataset.kfcItemName || '';
+						if (!id || triedIds[id] || skippedTypes[nm]) return;
+						if (opts.idList) {
+							if (opts.idList.indexOf(id) !== -1) list.push({ tr: tr, id: id, name: nm });
+						} else if (opts.typeSet && opts.typeSet[nm]) {
+							list.push({ tr: tr, id: id, name: nm });
+						}
+					});
+					return list;
+				}
+
+				function runList(batch, idx) {
+					if (stopRequested) { stopReason = '已手动停止'; finish(); return; }
+					if (idx >= batch.length) {
+						if (opts.typeSet) {
+							itemStatusEl.textContent = '当前批次已处理完，正在自动拉取下一批隐藏道具…';
+							fetchNextMyBpObjects('item', function (added) {
+								if (stopRequested) { stopReason = '已手动停止'; finish(); return; }
+								var nextBatch = collectBatch();
+								if (nextBatch.length > 0) {
+									appendLogLine(ui.logEl, '--- 自动拉取新道具 ' + added.items + ' 件，继续处理匹配项 (' + nextBatch.length + ' 件) ---', false);
+									setTimeout(function () { runList(nextBatch, 0); }, getCurrentDelay());
+								} else {
+									stopReason = '所有匹配道具已处理完毕';
+									finish();
+								}
+							});
+						} else {
+							stopReason = '所选道具已全部处理完毕';
+							fetchNextMyBpObjects('item');
+							finish();
+						}
+						return;
+					}
+
+					var it = batch[idx];
+					if (skippedTypes[it.name]) { runList(batch, idx + 1); return; }
+					triedIds[it.id] = true;
+					updateSum(false);
+					postIgForm('kf_fw_ig_mybpdt.php', { do: isUse ? '1' : '2', id: it.id, safeid: safeid })
+						.then(function (raw) {
+							var plain = parsePlainText(raw);
+							if (/错误的安全码|请先登录|安全验证/.test(plain)) {
+								stopReason = plain;
+								appendLogLine(ui.logEl, '[中止] ' + plain, true);
+								finish();
+								return;
+							}
+							if (/操作过快|频繁/.test(plain)) {
+								delete triedIds[it.id];
+								appendLogLine(ui.logEl, '[提示] 操作过快，稍候自动重试 ' + it.name, true);
+								setTimeout(function () { runList(batch, idx); }, Math.max(1000, getCurrentDelay() * 2));
+								return;
+							}
+							if (isUse) {
+								if (/无法再使用|已达上限|不能再使用/.test(plain)) {
+									skippedTypes[it.name] = true;
+									appendLogLine(ui.logEl, '[跳过此类] 【' + it.name + '】' + plain, true);
+									setTimeout(function () { runList(batch, idx + 1); }, getCurrentDelay());
+									return;
+								}
+								doneCount++;
+								if (/成功！/.test(plain)) validCount++;
+								else invalidCount++;
+							} else {
+								doneCount++;
+								var km = plain.match(/出售该物品获得了\[\s*(\d+)\s*\]KFB/i) || plain.match(/(\d+)\s*KFB/i);
+								if (km) totalKfb += parseInt(km[1], 10);
+							}
+							appendLogLine(ui.logEl, '#' + doneCount + ' 【' + it.name + '】' + plain, false);
+							if (it.tr && it.tr.parentNode) it.tr.parentNode.removeChild(it.tr);
+							updateSum(false);
+							setTimeout(function () { runList(batch, idx + 1); }, getCurrentDelay());
+						})
+						.catch(function (err) {
+							appendLogLine(ui.logEl, '[错误] ' + it.name + ' ' + (err && err.message || '网络异常'), true);
+							setTimeout(function () { runList(batch, idx + 1); }, getCurrentDelay());
+						});
+				}
+
+				var firstBatch = collectBatch();
+				if (!firstBatch.length) {
+					stopReason = '当前背包没有符合条件的道具';
+					finish();
+					return;
+				}
+				runList(firstBatch, 0);
+			}
+
+			runItemBatchFn = runItemBatch;
+
+			function openItemTypeModal(mode) {
+				var isUse = mode === 'use';
+				var saved = isUse ? prefs.useItemTypes : prefs.sellItemTypes;
+				var allNames = getAvailableItemNames();
+				var counts = {};
+				itemTable.querySelectorAll('tr[data-kfc-item-name]').forEach(function (tr) {
+					var nm = tr.dataset.kfcItemName;
+					counts[nm] = (counts[nm] || 0) + 1;
+				});
+				var gridHtml = '<div class="kfc-ig-mat-grid">';
+				allNames.forEach(function (nm) {
+					var checked = saved.indexOf(nm) !== -1;
+					var lv = IG_ITEM_LEVELS[nm] ? ('[Lv.' + IG_ITEM_LEVELS[nm] + '] ') : '';
+					var cntStr = counts[nm] ? (' <b style="color:#ff8f45;">(现可见 ' + counts[nm] + ')</b>') : '';
+					gridHtml +=
+						'<label><input type="checkbox" name="kfc-it-type" value="' + escapeHtml(nm) + '"' + (checked ? ' checked' : '') + '> ' +
+						escapeHtml(lv + nm) + cntStr + '</label>';
+				});
+				gridHtml += '</div>';
+				var body =
+					'<div>请选择要批量' + (isUse ? '使用' : '出售') + '的道具种类（将自动翻批拉取超过 20 件的隐藏道具）：</div>' +
+					gridHtml;
+				var footer =
+					'<button type="button" class="kfc-mini-btn" id="kfc-it-all">全选</button>' +
+					'<button type="button" class="kfc-mini-btn" id="kfc-it-inv">反选</button>' +
+					'<button type="button" class="kfc-mini-btn ' + (isUse ? 'kfc-primary' : 'kfc-ig-danger') + '" id="kfc-it-go">开始批量' + (isUse ? '使用' : '出售') + '</button>' +
+					'<button type="button" class="kfc-mini-btn" data-kfc-close="1">取消</button>';
+				var modal = createIgModal(isUse ? '按种类批量使用道具' : '按种类批量出售道具', body, footer);
+				var chks = modal.mask.querySelectorAll('input[name="kfc-it-type"]');
+				modal.mask.querySelector('#kfc-it-all').addEventListener('click', function () { chks.forEach(function (c) { c.checked = true; }); });
+				modal.mask.querySelector('#kfc-it-inv').addEventListener('click', function () { chks.forEach(function (c) { c.checked = !c.checked; }); });
+				modal.mask.querySelector('#kfc-it-go').addEventListener('click', function () {
+					var selected = [];
+					var typeSet = {};
+					chks.forEach(function (c) {
+						if (c.checked) { selected.push(c.value); typeSet[c.value] = true; }
+					});
+					if (!selected.length) { showToast('请至少勾选一种道具。'); return; }
+					if (isUse) prefs.useItemTypes = selected;
+					else prefs.sellItemTypes = selected;
+					saveIgPrefs(prefs);
+					if (!confirm('确定批量' + (isUse ? '使用' : '出售') + '所选 ' + selected.length + ' 种道具吗？')) return;
+					modal.close();
+					runItemBatch(mode, { typeSet: typeSet });
+				});
+			}
+
+			itemBar.addEventListener('click', function (e) {
+				var btn = e.target && e.target.closest ? e.target.closest('button[data-act]') : null;
+				if (!btn) return;
+				var act = btn.dataset.act;
+				if (act === 'sel-all') {
+					itemTable.querySelectorAll('.kfc-item-chk').forEach(function (c) { c.checked = true; });
+				} else if (act === 'sel-inv') {
+					itemTable.querySelectorAll('.kfc-item-chk').forEach(function (c) { c.checked = !c.checked; });
+				} else if (act === 'pull') {
+					fetchNextMyBpObjects('item', function (added) {
+						showToast('已拉取道具背包（新增 ' + added.items + ' 件）');
+					});
+				} else if (act === 'stop') {
+					requestStopActive();
+				} else if (act === 'use-sel' || act === 'sell-sel') {
+					var ids = [];
+					itemTable.querySelectorAll('.kfc-item-chk:checked').forEach(function (c) { ids.push(c.value); });
+					if (!ids.length) { showToast('请先勾选需要操作的道具。'); return; }
+					var isUse = act === 'use-sel';
+					if (!confirm('确定要' + (isUse ? '使用' : '出售') + '所选的 ' + ids.length + ' 件道具吗？')) return;
+					runItemBatch(isUse ? 'use' : 'sell', { idList: ids });
+				} else if (act === 'use-batch') {
+					openItemTypeModal('use');
+				} else if (act === 'sell-batch') {
+					openItemTypeModal('sell');
+				}
+			});
+		}
+
+		/* ---------- D. 自动拉取下一批隐藏装备/道具（突破 10 件装备 / 20 件道具显示限制） ---------- */
+		function fetchNextMyBpObjects(scope, cb) {
+			fetch(location.origin + '/kf_fw_ig_mybp.php?t=' + Date.now(), { credentials: 'same-origin' })
+				.then(function (r) { return r.text(); })
+				.then(function (html) {
+					var doc = new DOMParser().parseFromString(html, 'text/html');
+					var added = { arms: 0, items: 0 };
+
+					// 同步最新盒子计数
+					var newBoxLinks = doc.querySelectorAll('a[onclick*="dkhz("]');
+					newBoxLinks.forEach(function (lnk) {
+						var m = (lnk.getAttribute('onclick') || '').match(/dkhz\(\s*['"]?(\d+)['"]?\s*\)/);
+						if (!m || !boxEntries[m[1]]) return;
+						var td = lnk.closest('td');
+						var prevRow = td && td.parentElement ? td.parentElement.previousElementSibling : null;
+						var cell = prevRow && prevRow.cells ? prevRow.cells[td.cellIndex] : null;
+						if (cell) {
+							var cm = (cell.textContent || '').match(/\[\s*(\d+)\s*个\s*\]/);
+							if (cm) setBoxCount(boxEntries[m[1]], parseInt(cm[1], 10));
+						}
+					});
+
+					if ((scope === 'arm' || scope === 'both') && armTable) {
+						var newArmTable = doc.querySelector('table.kf_fw_ig4');
+						if (newArmTable) {
+							var armBody = armTable.tBodies[0] || armTable;
+							var armFoot = armBody.querySelector('tr:last-child');
+							var hasArmFoot = armFoot && !armFoot.dataset.kfcArmId && (armFoot.textContent || '').indexOf('不显示超过') !== -1;
+							newArmTable.querySelectorAll('tr').forEach(function (r) {
+								var idMatch = (r.id || '').match(/^wp_(\d+)$/);
+								var tdWp = r.querySelector('td[id^="wp_"]');
+								var armId = idMatch ? idMatch[1] : (tdWp ? tdWp.id.replace('wp_', '') : '');
+								if (!armId) return;
+								if (armTable.querySelector('tr[data-kfc-arm-id="' + armId + '"]')) return;
+								var imported = document.importNode(r, true);
+								if (hasArmFoot) armBody.insertBefore(imported, armFoot);
+								else armBody.appendChild(imported);
+								enhanceArmRow(imported);
+								added.arms++;
+							});
+						}
+					}
+
+					if ((scope === 'item' || scope === 'both') && itemTable) {
+						var newItemTable = null;
+						doc.querySelectorAll('table.kf_fw_ig1').forEach(function (tb) {
+							if ((tb.textContent || '').indexOf('我的道具背包') !== -1) newItemTable = tb;
+						});
+						if (newItemTable) {
+							var itemBody = itemTable.tBodies[0] || itemTable;
+							var itemFoot = itemBody.querySelector('tr:last-child');
+							var hasItemFoot = itemFoot && !itemFoot.dataset.kfcItemId && (itemFoot.textContent || '').indexOf('不显示超过') !== -1;
+							newItemTable.querySelectorAll('tr[id^="wp_"]').forEach(function (r) {
+								var itemId = r.id.replace('wp_', '');
+								if (!itemId || itemTable.querySelector('tr[data-kfc-item-id="' + itemId + '"]')) return;
+								var imported = document.importNode(r, true);
+								if (hasItemFoot) itemBody.insertBefore(imported, itemFoot);
+								else itemBody.appendChild(imported);
+								enhanceItemRow(imported);
+								added.items++;
+							});
+						}
+					}
+
+					if (typeof cb === 'function') cb(added);
+				})
+				.catch(function () {
+					if (typeof cb === 'function') cb({ arms: 0, items: 0 });
+				});
+		}
+	}
+
+	/* -------------------- 2. 争夺首页（kf_fw_ig_index.php）：经验差 / 实时配点 / 方案预设 / 快捷换装 / 日志汇总 -------------------- */
+	function initItemGameIndex() {
+		var propTable = document.querySelector('table.kf_fw_ig3');
+		var wdsx = document.getElementById('wdsx');
+		if (!propTable || propTable.dataset.kfcIgIndexInit === '1') return;
+		propTable.dataset.kfcIgIndexInit = '1';
+
+		var prefs = loadIgPrefs();
+
+		// 2.1 武器/护甲/项链下一级经验差值
+		function renderExpDiffs() {
+			propTable.querySelectorAll('.kfc-ig-expdiff').forEach(function (n) { n.remove(); });
+			propTable.querySelectorAll('input[type="text"]').forEach(function (inp) {
+				var m = (inp.value || '').match(/^(武器|护甲|项链)等级\[\s*(\d+)\s*\]\s*经验\s*:\s*(\d+)/);
+				if (!m) return;
+				var lvl = parseInt(m[2], 10);
+				var exp = parseInt(m[3], 10);
+				var need = (lvl + 1) * (lvl + 1) * 2;
+				var diff = need - exp;
+				var sp = document.createElement('span');
+				sp.className = 'kfc-ig-expdiff';
+				sp.title = '升至 ' + (lvl + 1) + ' 级需 ' + need + ' 经验';
+				sp.textContent = diff > 0 ? ('(差' + diff + ')') : '(可升)';
+				inp.parentNode.appendChild(sp);
+			});
+		}
+		renderExpDiffs();
+
+		// 2.2 属性配点区增强（默认展开 + 剩余点数实时计算 + 方案预设 + AJAX无刷新保存 + 快捷换装）
+		if (wdsx) {
+			if (KFOL_CFG.igAlwaysOpenPoint) wdsx.style.display = '';
+			var form = wdsx.querySelector('form[name="rvrc1"]');
+			var ptTable = form ? form.querySelector('table.kf_fw_ig1') : null;
+			if (form && ptTable) {
+				var fieldDefs = [
+					{ name: 's1', label: '力量', calc: function (v) { return '攻击 +' + (v * 5); } },
+					{ name: 's2', label: '体质', calc: function (v) { return '生命 +' + (v * 20); } },
+					{ name: 'd1', label: '敏捷', calc: function (v) { return '攻速 +' + (v * 2); } },
+					{ name: 'd2', label: '灵活', calc: function (v) { return '暴击 ' + (v > 0 ? ((v / (v + 100)) * 100).toFixed(2) : '0.00') + '%'; } },
+					{ name: 'i1', label: '智力', calc: function (v) { return '技能 ' + (v > 0 ? ((v / (v + 90)) * 100).toFixed(2) : '0.00') + '%'; } },
+					{ name: 'i2', label: '意志', calc: function (v) { return '减伤 ' + (v > 0 ? ((v / (v + 150)) * 100).toFixed(2) : '0.00') + '%'; } }
+				];
+
+				function getTotalDistributable() {
+					var inp = propTable.querySelector('input[value*="可分配属性"]');
+					var m = inp ? (inp.value || '').match(/(\d+)\s*可分配属性/) : null;
+					return m ? parseInt(m[1], 10) : 0;
+				}
+
+				var fields = [];
+				var origValues = {};
+				fieldDefs.forEach(function (fd) {
+					var inp = form.querySelector('input[name="' + fd.name + '"]');
+					if (!inp) return;
+					var bonus = 0;
+					var sp = inp.parentNode ? inp.parentNode.querySelector('span') : null;
+					var bm = sp ? (sp.textContent || '').match(/\+\s*(\d+)/) : null;
+					if (bm) bonus = parseInt(bm[1], 10);
+					origValues[fd.name] = parseInt(inp.value, 10) || 0;
+					var prev = document.createElement('span');
+					prev.className = 'kfc-ig-ptprev';
+					inp.parentNode.appendChild(prev);
+					fields.push({ def: fd, inp: inp, bonus: bonus, prev: prev });
+				});
+
+				// 顶部配点工具行
+				var ptRow = document.createElement('tr');
+				var ptTd = document.createElement('td');
+				ptTd.colSpan = 2;
+				ptTd.style.padding = '0';
+				ptTd.innerHTML =
+					'<div class="kfc-ig-ptbar">' +
+						'<span class="kfc-ig-ptsum" id="kfc-ig-ptsum"></span>' +
+						'<button type="button" class="kfc-mini-btn" id="kfc-pt-avg">平均分配</button>' +
+						'<button type="button" class="kfc-mini-btn" id="kfc-pt-fill">补满剩余</button>' +
+						'<button type="button" class="kfc-mini-btn" id="kfc-pt-reset">恢复原值</button>' +
+						'<button type="button" class="kfc-mini-btn kfc-primary" id="kfc-pt-ajax">无刷新保存配点</button>' +
+						'<select id="kfc-pt-preset" style="height:22px;"><option value="">-- 配点方案预设 --</option></select>' +
+						'<button type="button" class="kfc-mini-btn" id="kfc-pt-save">存为方案</button>' +
+						'<button type="button" class="kfc-mini-btn kfc-ig-danger" id="kfc-pt-del">删方案</button>' +
+						'<label><input type="checkbox" id="kfc-pt-autoopen"' + (KFOL_CFG.igAlwaysOpenPoint ? ' checked' : '') + '> 默认展开</label>' +
+						'<button type="button" class="kfc-mini-btn" id="kfc-pt-qswap">快捷换装（背包）</button>' +
+					'</div>' +
+					'<div id="kfc-ig-qswap-box" class="kfc-ig-qswap" style="display:none;"></div>';
+				ptRow.appendChild(ptTd);
+				var ptBody = ptTable.tBodies[0] || ptTable;
+				var firstFieldRow = fields.length ? fields[0].inp.closest('tr') : null;
+				if (firstFieldRow && firstFieldRow.parentNode === ptBody) ptBody.insertBefore(ptRow, firstFieldRow);
+				else ptBody.appendChild(ptRow);
+
+				var ptSumEl = ptTd.querySelector('#kfc-ig-ptsum');
+				var presetSel = ptTd.querySelector('#kfc-pt-preset');
+				var qswapBox = ptTd.querySelector('#kfc-ig-qswap-box');
+
+				function refreshPresetSelect() {
+					presetSel.innerHTML = '<option value="">-- 配点方案预设 (' + prefs.pointPresets.length + ') --</option>';
+					prefs.pointPresets.forEach(function (p, i) {
+						var opt = document.createElement('option');
+						opt.value = String(i);
+						opt.textContent = p.name + ' (' + p.s1 + '/' + p.s2 + '/' + p.d1 + '/' + p.d2 + '/' + p.i1 + '/' + p.i2 + ')';
+						presetSel.appendChild(opt);
+					});
+				}
+				refreshPresetSelect();
+
+				function updatePointSummary() {
+					var total = getTotalDistributable();
+					var used = 0;
+					fields.forEach(function (f) {
+						var val = Math.max(0, parseInt(f.inp.value, 10) || 0);
+						used += val;
+						f.prev.textContent = '→ ' + f.def.calc(val + f.bonus);
+					});
+					var left = total - used;
+					ptSumEl.textContent = '已分配 ' + used + ' / ' + total + '｜剩余 ' + left + ' 点';
+					ptSumEl.classList.toggle('is-over', left < 0);
+				}
+
+				fields.forEach(function (f) {
+					f.inp.addEventListener('input', updatePointSummary);
+					f.inp.addEventListener('change', updatePointSummary);
+				});
+				updatePointSummary();
+
+				ptTd.querySelector('#kfc-pt-avg').addEventListener('click', function () {
+					var total = getTotalDistributable();
+					if (!fields.length || total <= 0) return;
+					var base = Math.floor(total / fields.length);
+					var rem = total - base * fields.length;
+					fields.forEach(function (f, i) {
+						f.inp.value = String(base + (i < rem ? 1 : 0));
+					});
+					updatePointSummary();
+				});
+
+				ptTd.querySelector('#kfc-pt-fill').addEventListener('click', function () {
+					var total = getTotalDistributable();
+					var used = 0;
+					fields.forEach(function (f) { used += Math.max(0, parseInt(f.inp.value, 10) || 0); });
+					var left = total - used;
+					if (left <= 0) { showToast('当前没有多余可分配点数。'); return; }
+					if (used === 0) {
+						ptTd.querySelector('#kfc-pt-avg').click();
+						return;
+					}
+					var added = 0;
+					fields.forEach(function (f, i) {
+						var cur = Math.max(0, parseInt(f.inp.value, 10) || 0);
+						var add = i === fields.length - 1 ? (left - added) : Math.floor((cur / used) * left);
+						added += add;
+						f.inp.value = String(cur + add);
+					});
+					updatePointSummary();
+				});
+
+				ptTd.querySelector('#kfc-pt-reset').addEventListener('click', function () {
+					fields.forEach(function (f) { f.inp.value = String(origValues[f.def.name] || 0); });
+					updatePointSummary();
+				});
+
+				presetSel.addEventListener('change', function () {
+					var idx = parseInt(presetSel.value, 10);
+					if (isNaN(idx) || !prefs.pointPresets[idx]) return;
+					var p = prefs.pointPresets[idx];
+					fields.forEach(function (f) {
+						if (p[f.def.name] != null) f.inp.value = String(p[f.def.name]);
+					});
+					updatePointSummary();
+				});
+
+				ptTd.querySelector('#kfc-pt-save').addEventListener('click', function () {
+					var name = prompt('请输入配点方案名称（如：低层速刷 / 高层堆防）：', '方案 ' + (prefs.pointPresets.length + 1));
+					if (!name || !name.trim()) return;
+					var obj = { name: name.trim() };
+					fields.forEach(function (f) { obj[f.def.name] = Math.max(0, parseInt(f.inp.value, 10) || 0); });
+					prefs.pointPresets.push(obj);
+					saveIgPrefs(prefs);
+					refreshPresetSelect();
+					showToast('已保存配点方案：' + obj.name);
+				});
+
+				ptTd.querySelector('#kfc-pt-del').addEventListener('click', function () {
+					var idx = parseInt(presetSel.value, 10);
+					if (isNaN(idx) || !prefs.pointPresets[idx]) { showToast('请先在下拉框选择要删除的方案。'); return; }
+					var nm = prefs.pointPresets[idx].name;
+					if (!confirm('确定删除配点方案「' + nm + '」吗？')) return;
+					prefs.pointPresets.splice(idx, 1);
+					saveIgPrefs(prefs);
+					refreshPresetSelect();
+					showToast('已删除方案：' + nm);
+				});
+
+				ptTd.querySelector('#kfc-pt-autoopen').addEventListener('change', function (e) {
+					KFOL_CFG.igAlwaysOpenPoint = !!e.target.checked;
+					saveKfolCfg(KFOL_CFG);
+					showToast(KFOL_CFG.igAlwaysOpenPoint ? '已开启进入争夺页自动展开属性区' : '已关闭自动展开属性区');
+				});
+
+				function refreshIndexStatsFromServer() {
+					return fetch(location.origin + '/kf_fw_ig_index.php?t=' + Date.now(), { credentials: 'same-origin' })
+						.then(function (r) { return r.text(); })
+						.then(function (html) {
+							var doc = new DOMParser().parseFromString(html, 'text/html');
+							var newProps = doc.querySelectorAll('table.kf_fw_ig3 input[type="text"]');
+							var curProps = propTable.querySelectorAll('input[type="text"]');
+							for (var i = 0; i < Math.min(newProps.length, curProps.length); i++) {
+								curProps[i].value = newProps[i].value;
+							}
+							renderExpDiffs();
+							// 更新装备描述单元格与剩余修改次数
+							var newDesc = doc.querySelector('#wdsx table.kf_fw_ig1 tr:first-child td');
+							var curDesc = ptTable.querySelector('tr:first-child td');
+							if (newDesc && curDesc) curDesc.innerHTML = newDesc.innerHTML;
+							var newSubmitRow = doc.querySelector('#wdsx input[name="prosubmit"]');
+							var curSubmitRow = form.querySelector('input[name="prosubmit"]');
+							if (newSubmitRow && curSubmitRow && newSubmitRow.closest('tr') && curSubmitRow.closest('tr')) {
+								var nTds = newSubmitRow.closest('tr').cells;
+								var cTds = curSubmitRow.closest('tr').cells;
+								if (nTds[1] && cTds[1]) cTds[1].innerHTML = nTds[1].innerHTML;
+							}
+							fields.forEach(function (f) {
+								var nInp = doc.querySelector('#wdsx input[name="' + f.def.name + '"]');
+								if (nInp) {
+									f.inp.value = nInp.value;
+									origValues[f.def.name] = parseInt(nInp.value, 10) || 0;
+									var nSp = nInp.parentNode ? nInp.parentNode.querySelector('span') : null;
+									var cSp = f.inp.parentNode ? f.inp.parentNode.querySelector('span') : null;
+									if (nSp && cSp) {
+										cSp.textContent = nSp.textContent;
+										var bm = (nSp.textContent || '').match(/\+\s*(\d+)/);
+										f.bonus = bm ? parseInt(bm[1], 10) : 0;
+									}
+								}
+							});
+							updatePointSummary();
+						});
+				}
+
+				var ajaxBtn = ptTd.querySelector('#kfc-pt-ajax');
+				ajaxBtn.addEventListener('click', function () {
+					var total = getTotalDistributable();
+					var used = 0;
+					var params = { lx: '1', prosubmit: '修改点数分配' };
+					fields.forEach(function (f) {
+						var v = Math.max(0, parseInt(f.inp.value, 10) || 0);
+						used += v;
+						params[f.def.name] = String(v);
+					});
+					if (used > total) {
+						showToast('已分配点数 (' + used + ') 超过上限 (' + total + ')，请先调整！');
+						return;
+					}
+					ajaxBtn.disabled = true;
+					ajaxBtn.textContent = '保存中…';
+					postIgForm('kf_fw_ig_enter.php', params)
+						.then(function (raw) {
+							var plain = parsePlainText(raw);
+							return refreshIndexStatsFromServer().then(function () {
+								var msgMatch = plain.match(/(修改成功|点数分配[^，。！\s]*|剩余修改次数[^，。！\s]*|配点[^，。！\s]*|次数不足|不足)/);
+								showToast(msgMatch ? ('配点结果：' + msgMatch[0]) : '配点已无刷新提交并更新属性面板！');
+							});
+						})
+						.catch(function (err) {
+							showToast('无刷新提交失败：' + (err && err.message || '网络异常'));
+						})
+						.finally(function () {
+							ajaxBtn.disabled = false;
+							ajaxBtn.textContent = '无刷新保存配点';
+						});
+				});
+
+				// 首页快捷换装（拉取背包未装备武器/护甲一键穿戴）
+				var qswapBtn = ptTd.querySelector('#kfc-pt-qswap');
+				qswapBtn.addEventListener('click', function () {
+					if (qswapBox.style.display !== 'none') {
+						qswapBox.style.display = 'none';
+						return;
+					}
+					qswapBox.style.display = 'block';
+					qswapBox.textContent = '正在读取背包装备列表…';
+					fetch(location.origin + '/kf_fw_ig_mybp.php?t=' + Date.now(), { credentials: 'same-origin' })
+						.then(function (r) { return r.text(); })
+						.then(function (html) {
+							var doc = new DOMParser().parseFromString(html, 'text/html');
+							var bpSafeM = html.match(/safeid=([a-zA-Z0-9]+)/);
+							var bpSafe = bpSafeM ? bpSafeM[1] : extractIgSafeId();
+							var armTb = doc.querySelector('table.kf_fw_ig4');
+							if (!armTb) { qswapBox.textContent = '未读取到背包装备数据。'; return; }
+							var rows = [];
+							armTb.querySelectorAll('tr').forEach(function (tr) {
+								var wpTd = tr.querySelector('td[id^="wp_"]');
+								if (!wpTd || tr.cells.length < 3) return;
+								var armId = wpTd.id.replace('wp_', '');
+								var meta = parseArmMetaFromHtml(tr.cells[2].innerHTML);
+								rows.push({ id: armId, meta: meta });
+							});
+							if (!rows.length) { qswapBox.textContent = '背包中暂无可切换的未穿戴装备。'; return; }
+							qswapBox.innerHTML = '<div style="margin-bottom:4px;font-weight:bold;">背包可穿戴装备（点击「穿戴」免刷新替换并同步上方属性）：</div>';
+							rows.forEach(function (item) {
+								var rowDiv = document.createElement('div');
+								rowDiv.className = 'kfc-ig-qswap-row';
+								var eqBtn = document.createElement('button');
+								eqBtn.type = 'button';
+								eqBtn.className = 'kfc-mini-btn kfc-primary';
+								eqBtn.textContent = '穿戴';
+								eqBtn.addEventListener('click', function () {
+									eqBtn.disabled = true;
+									eqBtn.textContent = '穿戴中…';
+									postIgForm('kf_fw_ig_mybpdt.php', { do: '4', id: item.id, safeid: bpSafe })
+										.then(function (res) {
+											showToast('[' + (item.meta.fullName || item.id) + '] ' + parsePlainText(res));
+											return refreshIndexStatsFromServer();
+										})
+										.then(function () { qswapBox.style.display = 'none'; })
+										.catch(function () { eqBtn.disabled = false; eqBtn.textContent = '穿戴'; });
+								});
+								var infoDiv = document.createElement('div');
+								infoDiv.style.flex = '1';
+								var memo = prefs.armMemos[item.id] ? (' <span class="kfc-arm-memo">备注: ' + escapeHtml(prefs.armMemos[item.id]) + '</span>') : '';
+								var sc = item.meta.totalSub ? (' <span class="kfc-arm-score' + (item.meta.validSub >= 6 ? ' is-good' : '') + '">有效 ' + item.meta.validSub + '/' + item.meta.totalSub + '</span>') : '';
+								infoDiv.innerHTML = '<i class="kfc-arm-id">[ID:' + item.id + ']</i>' + item.meta.highlightedHtml + sc + memo;
+								rowDiv.appendChild(eqBtn);
+								rowDiv.appendChild(infoDiv);
+								qswapBox.appendChild(rowDiv);
+							});
+						})
+						.catch(function () { qswapBox.textContent = '读取背包失败，请稍后重试。'; });
+				});
+			}
+		}
+
+		// 2.3 战斗日志实时统计条
+		var pkDiv = document.getElementById('pk_text_div');
+		var pkUl = document.getElementById('pk_text');
+		if (pkDiv && pkUl && !document.getElementById('kfc-ig-logbar')) {
+			var logBar = document.createElement('div');
+			logBar.id = 'kfc-ig-logbar';
+			logBar.className = 'kfc-ig-logbar';
+			logBar.innerHTML = '<span id="kfc-ig-logsum">本页战斗统计：尚无战斗记录</span>';
+			pkDiv.parentNode.insertBefore(logBar, pkDiv);
+			var logSumEl = logBar.querySelector('#kfc-ig-logsum');
+
+			function calcBattleStats() {
+				var wins = 0, losses = 0, boxes = 0, maxFloor = 0;
+				pkUl.querySelectorAll('li').forEach(function (li) {
+					var txt = li.textContent || '';
+					if (li.classList.contains('pk_log_v') && txt.indexOf('点击这里开始') === -1) wins++;
+					if (li.classList.contains('pk_log_f') && txt.indexOf('每天自动重置') === -1) losses++;
+					var fm = txt.match(/第\s*(\d+)\s*层/);
+					if (fm) {
+						var fl = parseInt(fm[1], 10);
+						if (fl > maxFloor) maxFloor = fl;
+					}
+					if (/获得.*盒子/.test(txt)) boxes++;
+				});
+				if (!wins && !losses && !maxFloor) {
+					logSumEl.textContent = '本页战斗统计：尚无战斗记录';
+				} else {
+					logSumEl.textContent = '本页战斗统计：胜 ' + wins + ' 场 / 负 ' + losses + ' 场' +
+						(maxFloor ? ('｜已推进至第 ' + maxFloor + ' 层') : '') +
+						(boxes ? ('｜掉落盒子 ' + boxes + ' 次') : '');
+				}
+			}
+			var logObs = new MutationObserver(calcBattleStats);
+			logObs.observe(pkUl, { childList: true });
+		}
+	}
+
+	/* -------------------- 3. 战力光环（kf_fw_ig_halo.php）：批量连续随机 + 排行用户链接 -------------------- */
+	function initItemGameHalo(user) {
+		var tables = document.querySelectorAll('table.kf_fw_ig1');
+		if (!tables.length || tables[0].dataset.kfcIgHaloInit === '1') return;
+		tables[0].dataset.kfcIgHaloInit = '1';
+
+		var haloTable = tables[0];
+		var rankTable = tables.length > 1 ? tables[1] : null;
+		if (rankTable) linkifyIgRankTable(rankTable, user && user.name);
+
+		var safeid = extractIgSafeId();
+		var availMatch = (haloTable.textContent || '').match(/当前光环随机可用\[\s*(\d+)\s*\]次/);
+		var availCount = availMatch ? parseInt(availMatch[1], 10) : 0;
+		var bigValEl = null;
+		haloTable.querySelectorAll('div').forEach(function (d) {
+			if (/全属性\s*\+\s*[\d.]+%/.test(d.textContent || '')) bigValEl = d;
+		});
+
+		var bar = document.createElement('div');
+		bar.className = 'kfc-ig-bar';
+		bar.id = 'kfc-ig-halo-bar';
+		bar.innerHTML =
+			'<label>随机档位 <select id="kfc-halo-tier">' +
+				'<option value="1">100 KFB/次 (1%-30%)</option>' +
+				'<option value="2">1000 KFB/次 (1%-60%)</option>' +
+				'<option value="11">0.2 贡献/次 (1%-100%)</option>' +
+				'<option value="12">2 贡献/次 (1%-200%)</option>' +
+			'</select></label>' +
+			'<label>次数 <input type="number" id="kfc-halo-cnt" min="1" max="50" value="' + Math.max(1, availCount) + '"></label>' +
+			'<label>间隔 <select id="kfc-halo-delay">' +
+				'<option value="1000">1秒</option>' +
+				'<option value="1500" selected>1.5秒（推荐）</option>' +
+				'<option value="2000">2秒</option>' +
+			'</select></label>' +
+			'<button type="button" class="kfc-mini-btn kfc-primary" id="kfc-halo-go">批量连续随机</button>' +
+			'<button type="button" class="kfc-mini-btn" id="kfc-halo-stop" disabled>停止</button>' +
+			'<span class="kfc-mybp-status" id="kfc-halo-status">当前可用随机次数：' + availCount + ' 次</span>';
+		var resWrap = document.createElement('div');
+		resWrap.className = 'kfc-ig-reswrap';
+		haloTable.parentNode.insertBefore(bar, haloTable.nextSibling);
+		bar.parentNode.insertBefore(resWrap, bar.nextSibling);
+
+		var tierSel = bar.querySelector('#kfc-halo-tier');
+		var cntInp = bar.querySelector('#kfc-halo-cnt');
+		var delaySel = bar.querySelector('#kfc-halo-delay');
+		var goBtn = bar.querySelector('#kfc-halo-go');
+		var stopBtn = bar.querySelector('#kfc-halo-stop');
+		var statusEl = bar.querySelector('#kfc-halo-status');
+		var running = false;
+		var stopReq = false;
+
+		var costLabels = { '1': '100 KFB', '2': '1000 KFB', '11': '0.2 贡献', '12': '2 贡献' };
+
 		stopBtn.addEventListener('click', function () {
-			if (!isRunning) return;
-			stopRequested = true;
+			if (!running) return;
+			stopReq = true;
 			stopBtn.disabled = true;
 			statusEl.textContent = '正在停止，等待当前请求返回…';
 		});
 
-		reloadBtn.addEventListener('click', function () {
-			location.reload();
+		goBtn.addEventListener('click', function () {
+			if (running) return;
+			if (!safeid) { showToast('未检测到 safeid，请刷新页面重试。'); return; }
+			var tier = tierSel.value;
+			var cnt = parseInt(cntInp.value, 10);
+			if (isNaN(cnt) || cnt <= 0) { showToast('请输入有效随机次数（≥1）。'); return; }
+			var isGx = tier === '11' || tier === '12';
+			if (!confirm('确定以【' + costLabels[tier] + '/次】连续随机战力光环 ' + cnt + ' 次吗？' +
+				(isGx ? '\n⚠️ 注意：当前选择消耗【贡献】！' : ''))) return;
+
+			running = true;
+			stopReq = false;
+			goBtn.disabled = true;
+			tierSel.disabled = true;
+			cntInp.disabled = true;
+			stopBtn.disabled = false;
+
+			resWrap.innerHTML = '';
+			var sumEl = document.createElement('div'); sumEl.className = 'kfc-mybp-sum';
+			var logEl = document.createElement('div'); logEl.className = 'kfc-mybp-log';
+			resWrap.appendChild(sumEl); resWrap.appendChild(logEl);
+
+			var done = 0, improved = 0, bestVal = 0;
+			var delayMs = Math.max(800, parseInt(delaySel.value, 10) || 1500);
+			var stopReason = '';
+
+			function upd(fin) {
+				var txt = (fin ? '光环批量随机结束：' : '正在批量随机光环：') +
+					'已完成 ' + done + ' / ' + cnt + ' 次，提升 ' + improved + ' 次' +
+					(bestVal ? ('（本次最高 ' + bestVal + '%）') : '') +
+					(stopReason ? ' — ' + stopReason : '');
+				sumEl.textContent = txt;
+				statusEl.textContent = txt;
+			}
+			function addLog(msg, err) {
+				var d = document.createElement('div');
+				d.className = 'kfc-mybp-log-line' + (err ? ' kfc-err' : '');
+				d.textContent = msg;
+				logEl.appendChild(d);
+				logEl.scrollTop = logEl.scrollHeight;
+			}
+			function finish() {
+				running = false;
+				goBtn.disabled = false;
+				tierSel.disabled = false;
+				cntInp.disabled = false;
+				stopBtn.disabled = true;
+				upd(true);
+			}
+
+			function step(retry) {
+				if (stopReq) { stopReason = '已手动停止'; finish(); return; }
+				if (done >= cnt) { stopReason = '全部完成'; finish(); return; }
+				upd(false);
+				fetch(location.origin + '/kf_fw_ig_halo.php?do=buy&id=' + encodeURIComponent(tier) + '&safeid=' + encodeURIComponent(safeid) + '&t=' + Date.now(), { credentials: 'same-origin' })
+					.then(function (r) { return r.text(); })
+					.then(function (html) {
+						var plain = parsePlainText(html);
+						var vm = plain.match(/(新数值为|随机值为)\[\s*([\d.]+)%\s*\]/);
+						if (vm) {
+							done++;
+							var val = parseFloat(vm[2]);
+							if (val > bestVal) bestVal = val;
+							var isNew = vm[1] === '新数值为';
+							if (isNew) {
+								improved++;
+								if (bigValEl) bigValEl.textContent = '全属性 + ' + val + '%';
+							}
+							addLog('#' + done + ' ' + (isNew ? '【提升成功】新数值 ' : '未超过现有值，本次 ') + val + '%', false);
+							upd(false);
+							setTimeout(function () { step(false); }, delayMs);
+							return;
+						}
+						if (/两次操作间隔过短/.test(plain) && !retry) {
+							addLog('[提示] 间隔过短，等待 2.5 秒自动重试…', true);
+							setTimeout(function () { step(true); }, 2500);
+							return;
+						}
+						var errM = plain.match(/(你的(?:贡献点数|KFB)不足|你还需要等待\d+分钟|错误的安全码|次数已用完|可用次数不足|请先登录)/);
+						stopReason = errM ? errM[1] : plain.slice(0, 60);
+						addLog('[中止] ' + stopReason, true);
+						finish();
+					})
+					.catch(function (err) {
+						stopReason = '请求异常：' + (err && err.message || '网络错误');
+						addLog('[错误] ' + stopReason, true);
+						finish();
+					});
+			}
+			step(false);
 		});
 	}
+
+	/* -------------------- 4. 物品商店（kf_fw_ig_shop.php）：余额显示 + 批量购买 -------------------- */
+	function initItemGameShop(user) {
+		var shopTable = document.querySelector('table.kf_fw_ig1');
+		if (!shopTable || shopTable.dataset.kfcIgShopInit === '1') return;
+		shopTable.dataset.kfcIgShopInit = '1';
+
+		var safeid = extractIgSafeId();
+		// 异步展示当前 KFB / 贡献 / 普通盒子数量
+		var titles = document.querySelectorAll('.kf_fw_ig_title1');
+		var shopTitle = titles.length > 1 ? titles[1] : titles[0];
+		if (shopTitle) {
+			var infoSpan = document.createElement('span');
+			infoSpan.className = 'kfc-ig-shop-info';
+			infoSpan.textContent = '（正在读取余额…）';
+			shopTitle.appendChild(infoSpan);
+
+			var p1 = (user && user.uid)
+				? fetch(location.origin + '/profile.php?action=show&uid=' + encodeURIComponent(user.uid) + '&t=' + Date.now(), { credentials: 'same-origin' }).then(function (r) { return r.text(); }).catch(function () { return ''; })
+				: Promise.resolve('');
+			var p2 = fetch(location.origin + '/kf_fw_ig_mybp.php?t=' + Date.now(), { credentials: 'same-origin' }).then(function (r) { return r.text(); }).catch(function () { return ''; });
+			Promise.all([p1, p2]).then(function (res) {
+				var parts = [];
+				var km = res[0].match(/论坛货币[：:]\s*(-?\d+)\s*KFB/i);
+				var gm = res[0].match(/贡献数值[：:]\s*([\d.]+)/);
+				var bm = res[1].match(/普通<\/span>\s*盒子\s*\[\s*<span[^>]*>(\d+)<\/span>/);
+				if (km) parts.push(parseInt(km[1], 10).toLocaleString() + ' KFB');
+				if (gm) parts.push(gm[1] + ' 贡献');
+				if (bm) parts.push(bm[1] + ' 个普通盒子');
+				infoSpan.textContent = parts.length ? ('（当前持有：' + parts.join(' ｜ ') + '）') : '';
+			});
+		}
+
+		// 控制栏与每行批量购买按钮
+		var bar = document.createElement('div');
+		bar.className = 'kfc-ig-bar';
+		bar.id = 'kfc-ig-shop-bar';
+		bar.innerHTML =
+			'<label>批量购买数量 <input type="number" id="kfc-shop-qty" min="1" max="200" value="5"></label>' +
+			'<label>间隔 <select id="kfc-shop-delay">' +
+				'<option value="500" selected>0.5秒（推荐）</option>' +
+				'<option value="300">0.3秒</option>' +
+				'<option value="1000">1秒</option>' +
+			'</select></label>' +
+			'<button type="button" class="kfc-mini-btn" id="kfc-shop-stop" disabled>停止</button>' +
+			'<span class="kfc-mybp-status" id="kfc-shop-status">就绪：点击上方商品旁「批量」可按设定数量连续购买</span>';
+		var resWrap = document.createElement('div');
+		resWrap.className = 'kfc-ig-reswrap';
+		shopTable.parentNode.insertBefore(bar, shopTable.nextSibling);
+		bar.parentNode.insertBefore(resWrap, bar.nextSibling);
+
+		var qtyInp = bar.querySelector('#kfc-shop-qty');
+		var delaySel = bar.querySelector('#kfc-shop-delay');
+		var stopBtn = bar.querySelector('#kfc-shop-stop');
+		var statusEl = bar.querySelector('#kfc-shop-status');
+		var running = false;
+		var stopReq = false;
+
+		stopBtn.addEventListener('click', function () {
+			if (!running) return;
+			stopReq = true;
+			stopBtn.disabled = true;
+			statusEl.textContent = '正在停止购买…';
+		});
+
+		function runBuyBatch(wpid, itemName, priceTxt) {
+			if (running) { showToast('正在批量购买中，请先等待或停止。'); return; }
+			if (!safeid) { showToast('未检测到 safeid，请刷新页面重试。'); return; }
+			var qty = parseInt(qtyInp.value, 10);
+			if (isNaN(qty) || qty <= 0) { showToast('请输入有效购买数量（≥1）。'); return; }
+			if (!confirm('确定连续购买【' + itemName + '】 × ' + qty + '（单价：' + priceTxt + '）吗？')) return;
+
+			running = true;
+			stopReq = false;
+			stopBtn.disabled = false;
+			qtyInp.disabled = true;
+			resWrap.innerHTML = '';
+			var sumEl = document.createElement('div'); sumEl.className = 'kfc-mybp-sum';
+			var logEl = document.createElement('div'); logEl.className = 'kfc-mybp-log';
+			resWrap.appendChild(sumEl); resWrap.appendChild(logEl);
+
+			var done = 0;
+			var delayMs = Math.max(200, parseInt(delaySel.value, 10) || 500);
+			var stopReason = '';
+
+			function upd(fin) {
+				var txt = (fin ? '批量购买结束：' : '正在批量购买：') +
+					'【' + itemName + '】成功 ' + done + ' / ' + qty + ' 次' + (stopReason ? ' — ' + stopReason : '');
+				sumEl.textContent = txt;
+				statusEl.textContent = txt;
+			}
+			function addLog(msg, err) {
+				var d = document.createElement('div');
+				d.className = 'kfc-mybp-log-line' + (err ? ' kfc-err' : '');
+				d.textContent = msg;
+				logEl.appendChild(d);
+				logEl.scrollTop = logEl.scrollHeight;
+			}
+			function finish() {
+				running = false;
+				stopBtn.disabled = true;
+				qtyInp.disabled = false;
+				upd(true);
+			}
+
+			function step() {
+				if (stopReq) { stopReason = '已手动停止'; finish(); return; }
+				if (done >= qty) { stopReason = '全部完成'; finish(); return; }
+				upd(false);
+				postIgForm('kf_fw_ig_shop.php', { buy: wpid, safeid: safeid })
+					.then(function (raw) {
+						var plain = parsePlainText(raw);
+						if (!plain || /不足|已用完|错误的安全码|请先登录|失败|错误/.test(plain)) {
+							stopReason = plain || '返回为空';
+							addLog('[中止] ' + stopReason, true);
+							finish();
+							return;
+						}
+						if (/操作过快/.test(plain)) {
+							addLog('[提示] 操作过快，稍候重试…', true);
+							setTimeout(step, Math.max(1000, delayMs * 2));
+							return;
+						}
+						done++;
+						addLog('#' + done + ' ' + plain, false);
+						upd(false);
+						setTimeout(step, delayMs);
+					})
+					.catch(function (err) {
+						stopReason = '请求异常：' + (err && err.message || '网络错误');
+						addLog('[错误] ' + stopReason, true);
+						finish();
+					});
+			}
+			step();
+		}
+
+		shopTable.querySelectorAll('a[onclick*="gmwp("]').forEach(function (lnk) {
+			var m = (lnk.getAttribute('onclick') || '').match(/gmwp\(\s*['"]?(\d+)['"]?\s*\)/);
+			if (!m) return;
+			var tr = lnk.closest('tr');
+			var itemName = tr && tr.cells[0] ? tr.cells[0].textContent.trim() : ('商品#' + m[1]);
+			var priceTxt = tr && tr.cells[1] ? tr.cells[1].textContent.trim() : '';
+			var sep = document.createElement('span'); sep.className = 'kfc-box-sep'; sep.textContent = '|';
+			var bBtn = document.createElement('a');
+			bBtn.href = 'javascript:;';
+			bBtn.className = 'kfc-box-act';
+			bBtn.textContent = '批量';
+			bBtn.title = '按下方数量连续购买' + itemName;
+			bBtn.addEventListener('click', function (e) {
+				e.preventDefault();
+				runBuyBatch(m[1], itemName, priceTxt);
+			});
+			lnk.parentNode.appendChild(sep);
+			lnk.parentNode.appendChild(bBtn);
+		});
+	}
+
+	/* -------------------- 5. 争夺排行（kf_fw_ig_pklist.php）：用户名链接 + 本人定位高亮 -------------------- */
+	function initItemGamePkList(user) {
+		var pkTable = document.querySelector('table.kf_fw_ig1');
+		if (!pkTable) return;
+		var myInfo = linkifyIgRankTable(pkTable, user && user.name);
+		var titleCell = pkTable.querySelector('.kf_fw_ig_title1');
+		if (titleCell && myInfo) {
+			var jump = document.createElement('a');
+			jump.href = 'javascript:;';
+			jump.style.cssText = 'margin-left:10px;color:#FFE58F !important;font-weight:bold;text-decoration:underline;';
+			jump.textContent = '我的排名：第 ' + myInfo.rank + ' 名（点击定位）';
+			jump.addEventListener('click', function (e) {
+				e.preventDefault();
+				myInfo.row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+			});
+			titleCell.appendChild(jump);
+		}
+	}
+
+	/* =========================================================================
+	 * 四点六、KFOnline 进阶实用功能（自助评分 / 发帖防丢 / 帖子统计与购买记录 / 银行批量转账等）
+	 * ========================================================================= */
+	var BUY_LOG_STORAGE_KEY = 'kf_classic_buy_log_v1';
+	var SM_TRACK_STORAGE_KEY = 'kf_classic_sm_track_v1';
+	var POST_BACKUP_STORAGE_KEY = 'kf_classic_post_backup_v1';
+
+	function formatTimeShort(ts) {
+		var d = new Date(ts || Date.now());
+		function pad(n) { return n < 10 ? '0' + n : String(n); }
+		return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+	}
+
+	function loadBuyThreadLog() {
+		try {
+			var raw = hasGM ? GM_getValue(BUY_LOG_STORAGE_KEY, '') : '';
+			if (!raw && typeof localStorage !== 'undefined') raw = localStorage.getItem(BUY_LOG_STORAGE_KEY) || '';
+			var parsed = raw ? JSON.parse(raw) : [];
+			return Array.isArray(parsed) ? parsed : [];
+		} catch (e) {
+			return [];
+		}
+	}
+
+	function saveBuyThreadLog(list) {
+		try {
+			var trimmed = (list || []).slice(0, 2000);
+			var s = JSON.stringify(trimmed);
+			if (hasGM) GM_setValue(BUY_LOG_STORAGE_KEY, s);
+			if (typeof localStorage !== 'undefined') localStorage.setItem(BUY_LOG_STORAGE_KEY, s);
+		} catch (e) {}
+	}
+
+	function recordBuyThreadLog(buyUrl, infoText) {
+		if (!KFOL_CFG.saveBuyThreadLog) return;
+		var urlStr = String(buyUrl || '');
+		var tidM = urlStr.match(/[?&]tid=(\d+)/i) || (location.search || '').match(/[?&]tid=(\d+)/i);
+		var pidM = urlStr.match(/[?&]pid=(\w+)/i);
+		var tid = tidM ? tidM[1] : '';
+		var pid = pidM ? pidM[1] : 'tpc';
+		var priceM = String(infoText || '').match(/(\d+)\s*KFB/i);
+		var price = priceM ? (priceM[1] + ' KFB') : '已支付';
+		var titleEl = document.querySelector('.k_rdhead_tit, .k_read_title, h1');
+		var title = titleEl ? titleEl.textContent.replace(/\s+/g, ' ').trim() : document.title.replace(/\s*[-|].*$/, '').trim();
+		if (!title) title = tid ? ('帖子 #' + tid) : '未知帖子';
+		var sfM = (location.search || '').match(/[?&]sf=([a-z0-9]+)/i);
+		var link = tid ? ('read.php?tid=' + tid + (pid && pid !== 'tpc' && /^\d+$/.test(pid) ? '&spid=' + pid : '') + (sfM ? '&sf=' + sfM[1] : '')) : location.pathname + location.search;
+
+		var list = loadBuyThreadLog();
+		var now = Date.now();
+		if (list.length && list[0].tid === tid && list[0].pid === pid && (now - (list[0].ts || 0)) < 10000) return;
+		list.unshift({
+			tid: tid,
+			pid: pid,
+			title: title.slice(0, 120),
+			price: price,
+			link: link,
+			ts: now
+		});
+		saveBuyThreadLog(list);
+	}
+
+	/* 1. 首页神秘等级升级与神秘系数排名变动提醒 */
+	function initHomeSmAlert() {
+		if (!document.body || document.body.dataset.kfcSmAlertInit === '1') return;
+		var lvEl = document.querySelector('.ind_sm_badge, .k_m_sm_lv, .k_sm_lv');
+		var rankEl = document.querySelector('.ind_sm_rank, .k_m_sm_rank, .k_sm_rank');
+		if (!lvEl && !rankEl) return;
+		document.body.dataset.kfcSmAlertInit = '1';
+
+		var lvM = lvEl ? lvEl.textContent.replace(/,/g, '').match(/(\d+)/) : null;
+		var curLv = lvM ? parseInt(lvM[1], 10) : 0;
+		var rankTxt = rankEl ? rankEl.textContent.replace(/\s+/g, ' ').trim() : '';
+		var curRank = null;
+		if (rankTxt && !/10000\+|万名之外|不在10000/.test(rankTxt)) {
+			var rkM = rankTxt.replace(/,/g, '').match(/(\d+)/);
+			if (rkM) curRank = parseInt(rkM[1], 10);
+		}
+		if (!curLv && curRank === null) return;
+
+		var prev = null;
+		try {
+			var raw = hasGM ? GM_getValue(SM_TRACK_STORAGE_KEY, '') : '';
+			if (!raw && typeof localStorage !== 'undefined') raw = localStorage.getItem(SM_TRACK_STORAGE_KEY) || '';
+			if (raw) prev = JSON.parse(raw);
+		} catch (e) {}
+
+		var notices = [];
+		if (prev) {
+			if (prev.lv && curLv && curLv > prev.lv) {
+				notices.push('神秘等级提升：' + prev.lv + ' → ' + curLv + '（+' + (curLv - prev.lv) + '）');
+			}
+			if (curRank !== null) {
+				if (prev.rank === null || typeof prev.rank !== 'number') {
+					notices.push('神秘系数进入前 10000 名：当前第 ' + curRank + ' 名');
+				} else if (curRank !== prev.rank) {
+					var diff = prev.rank - curRank;
+					notices.push('神秘系数排名：第 ' + prev.rank + ' → 第 ' + curRank + ' 名（' + (diff > 0 ? '上升 ' + diff : '下降 ' + Math.abs(diff)) + ' 名）');
+				}
+			}
+		}
+
+		var curData = JSON.stringify({ lv: curLv, rank: curRank, rankTxt: rankTxt, ts: Date.now() });
+		try {
+			if (hasGM) GM_setValue(SM_TRACK_STORAGE_KEY, curData);
+			if (typeof localStorage !== 'undefined') localStorage.setItem(SM_TRACK_STORAGE_KEY, curData);
+		} catch (e) {}
+
+		if (notices.length) {
+			showToast('【神秘状态变动】' + notices.join(' ｜ '), 6500);
+		}
+	}
+
+	/* 2. 自助评分增强（错标体积高亮 / 提交警告 / 负倒计时自动刷新 / 用户名链接） */
+	function checkRateSize(title, ratingSize) {
+		var titleSize = 0;
+		var rx = /(?:^|[^\dA-Za-z.])(\d+(?:\.\d+)?)\s?(M|G)B?(?=$|[^A-Za-z])/gi;
+		var m;
+		while ((m = rx.exec(String(title || ''))) !== null) {
+			var val = parseFloat(m[1]);
+			if (isNaN(val) || val <= 0) continue;
+			if (m[2].toUpperCase() === 'G') val *= 1024;
+			titleSize += val;
+		}
+		if (!titleSize || !ratingSize) return { type: -1, titleSize: titleSize, ratingSize: ratingSize };
+		if (titleSize > ratingSize * 1.05 + 1 || titleSize < ratingSize * 0.95 - 1) {
+			return { type: 1, titleSize: Math.round(titleSize * 10) / 10, ratingSize: ratingSize };
+		}
+		return { type: 0, titleSize: Math.round(titleSize * 10) / 10, ratingSize: ratingSize };
+	}
+
+	function initSelfRateEnhance() {
+		if (!document.body || document.body.dataset.kfcRateInit === '1') return;
+		document.body.dataset.kfcRateInit = '1';
+		var search = location.search || '';
+
+		// 2.1 待检查记录页（ping=2）或含“认定[N]MB”的评分表格：错标体积高亮 + 负倒计时自动刷新
+		var tables = document.querySelectorAll('table.k_pf_tbl, table.adp1');
+		var hasNegCountdown = false;
+		var waitTable = null;
+		tables.forEach(function (tbl) {
+			tbl.querySelectorAll('tr').forEach(function (tr) {
+				var firstTd = tr.cells && tr.cells[0];
+				if (firstTd && /剩余-\d+分钟/.test(firstTd.textContent || '')) {
+					hasNegCountdown = true;
+					waitTable = tbl;
+				}
+				var tidLink = tr.querySelector('a[href^="read.php?tid="]');
+				if (!tidLink) return;
+				var ratingCell = null;
+				var ratingSize = 0;
+				for (var ci = 0; ci < tr.cells.length; ci++) {
+					var rm = (tr.cells[ci].textContent || '').match(/认定\[(\d+)\]/i);
+					if (rm) {
+						ratingCell = tr.cells[ci];
+						ratingSize = parseInt(rm[1], 10);
+						break;
+					}
+				}
+				if (!ratingCell || ratingCell.querySelector('.kfc-rate-badge')) return;
+				var titleTxt = tidLink.textContent || '';
+				var res = checkRateSize(titleTxt, ratingSize);
+				if (res.type === -1) {
+					ratingCell.classList.add('kfc-rate-warn');
+					ratingCell.title = '标题文件大小无法解析';
+					var bWarn = document.createElement('span');
+					bWarn.className = 'kfc-rate-badge is-warn';
+					bWarn.textContent = '无法解析';
+					bWarn.title = '标题中未识别出明确的 MB/GB 大小';
+					ratingCell.appendChild(bWarn);
+				} else if (res.type === 1) {
+					ratingCell.classList.add('kfc-rate-err');
+					ratingCell.title = '标题文件大小（约 ' + res.titleSize.toLocaleString() + 'M）与认定大小（' + ratingSize.toLocaleString() + 'M）不一致（偏差超 5%）';
+					var bErr = document.createElement('span');
+					bErr.className = 'kfc-rate-badge';
+					bErr.textContent = '错标(约' + Math.round(res.titleSize) + 'M)';
+					bErr.title = ratingCell.title;
+					ratingCell.appendChild(bErr);
+				}
+			});
+		});
+
+		// 负倒计时自动后台刷新（可手动停止）
+		if (hasNegCountdown && waitTable && /[?&]ping=2\b/.test(search)) {
+			var stopAuto = false;
+			var timerId = null;
+			var autoBar = document.createElement('div');
+			autoBar.className = 'kfc-ig-bar';
+			autoBar.innerHTML =
+				'<span id="kfc-rate-autostatus">检测到负倒计时待检查记录，正在每 5 秒检测刷新…</span>' +
+				'<button type="button" class="kfc-mini-btn" id="kfc-rate-autostop">停止自动刷新</button>';
+			waitTable.parentNode.insertBefore(autoBar, waitTable);
+			var stEl = autoBar.querySelector('#kfc-rate-autostatus');
+			var stopEl = autoBar.querySelector('#kfc-rate-autostop');
+			stopEl.addEventListener('click', function () {
+				stopAuto = true;
+				if (timerId) clearTimeout(timerId);
+				stopEl.disabled = true;
+				stEl.textContent = '已手动停止负倒计时自动刷新。';
+			});
+			var pollCount = 0;
+			function pollRate() {
+				if (stopAuto) return;
+				pollCount++;
+				fetch(location.origin + '/kf_fw_1wkfb.php?ping=2&t=' + Date.now(), { credentials: 'same-origin' })
+					.then(function (r) { return r.text(); })
+					.then(function (html) {
+						if (stopAuto) return;
+						if (/剩余-\d+分钟/.test(html)) {
+							stEl.textContent = '检测到负倒计时待检查记录，已轮询 ' + pollCount + ' 次，5 秒后继续…';
+							timerId = setTimeout(pollRate, 5000);
+						} else {
+							stEl.textContent = '负倒计时已结算，正在刷新页面…';
+							location.reload();
+						}
+					})
+					.catch(function () {
+						if (!stopAuto) timerId = setTimeout(pollRate, 5000);
+					});
+			}
+			timerId = setTimeout(pollRate, 5000);
+		}
+
+		// 2.2 评分提交表单页（do=1 / do=2）：仅在包含 psize 输入项的评分表单中生效
+		var rateForm = document.querySelector('form[name="mail1"]');
+		if (rateForm && rateForm.querySelector('[name="psize"]')) {
+			var targetLink = rateForm.querySelector('a[href^="read.php?tid="]') ||
+				document.querySelector('.k_pf_tbl a[href^="read.php?tid="], .adp1 a[href^="read.php?tid="]');
+			if (targetLink) {
+				var targetTitle = targetLink.textContent || '';
+				if (checkRateSize(targetTitle, 1).type === -1 && !targetLink.parentNode.querySelector('.kfc-rate-badge')) {
+					var hint = document.createElement('span');
+					hint.className = 'kfc-rate-badge is-warn';
+					hint.textContent = '标题文件大小无法解析';
+					targetLink.parentNode.appendChild(hint);
+				}
+				rateForm.addEventListener('submit', function (e) {
+					var sizeInp = rateForm.querySelector('[name="psize"]');
+					var unitInp = rateForm.querySelector('[name="psizegb"]');
+					if (!sizeInp) return;
+					var ratingSize = parseFloat(sizeInp.value);
+					if (isNaN(ratingSize) || ratingSize <= 0) return;
+					if (unitInp && parseInt(unitInp.value, 10) === 2) ratingSize *= 1024;
+					var res = checkRateSize(targetTitle, ratingSize);
+					if (res.type === 1) {
+						if (!confirm('标题文件大小（约 ' + res.titleSize.toLocaleString() + 'M）与当前填写的认定大小（' + ratingSize.toLocaleString() + 'M）偏差超过 5%，确定继续提交吗？')) {
+							e.preventDefault();
+						}
+					}
+				});
+			}
+		}
+
+		// 2.3 评分排行 / 统计 / 纠错详情页补充用户名与帖子直达链接
+		var lastTbl = tables.length ? tables[tables.length - 1] : null;
+		if (lastTbl) {
+			if (/[?&]ping=5\b/.test(search)) {
+				lastTbl.querySelectorAll('tr').forEach(function (tr, idx) {
+					if (idx === 0 || !tr.cells || !tr.cells.length) return;
+					var td = tr.cells[tr.cells.length - 1];
+					if (td.querySelector('a')) return;
+					var uid = parseInt((td.textContent || '').trim(), 10);
+					if (uid > 0) {
+						td.innerHTML = '<a href="profile.php?action=show&uid=' + uid + '" target="_blank">' + uid + '</a>';
+					}
+				});
+			} else if (/[?&]ping=6\b/.test(search)) {
+				lastTbl.querySelectorAll('tr').forEach(function (tr, idx) {
+					if (idx === 0 || !tr.cells || tr.cells.length < 3) return;
+					var nameTd = tr.cells[2];
+					if (nameTd && !nameTd.querySelector('a')) {
+						var uname = (nameTd.textContent || '').trim();
+						if (uname && uname !== '0') {
+							nameTd.innerHTML = '<a href="profile.php?action=show&username=' + encodeURIComponent(uname) + '" target="_blank">' + escapeHtml(uname) + '</a>';
+						}
+					}
+					var fidTd = tr.cells[tr.cells.length - 1];
+					if (fidTd && !fidTd.querySelector('a')) {
+						var fm = (fidTd.textContent || '').match(/\[(\d+)\]板块/);
+						if (fm) {
+							fidTd.innerHTML = '<a href="thread.php?fid=' + fm[1] + '" target="_blank">' + escapeHtml(fidTd.textContent.trim()) + '</a>';
+						}
+					}
+				});
+			}
+		}
+	}
+
+	/* 3. 发帖防丢备份 + 引用异常 BBCode 清理 + 关键词实时校验 */
+	function removeUnpairedBBCodeInText(str) {
+		var tagSet = {
+			b: 1, i: 1, u: 1, s: 1, strike: 1, color: 1, size: 1, font: 1,
+			backcolor: 1, align: 1, url: 1, img: 1, hide: 1, sell: 1,
+			code: 1, list: 1, fly: 1, sub: 1, sup: 1
+		};
+		var tokenRe = /\[(\/?)([a-zA-Z]+)(?:=[^\]]*)?\]/g;
+		var tokens = [];
+		var m;
+		while ((m = tokenRe.exec(str)) !== null) {
+			var name = m[2].toLowerCase();
+			if (!tagSet[name]) continue;
+			tokens.push({
+				start: m.index,
+				end: m.index + m[0].length,
+				isClose: m[1] === '/',
+				name: name,
+				paired: false
+			});
+		}
+		var stack = [];
+		for (var i = 0; i < tokens.length; i++) {
+			var tk = tokens[i];
+			if (!tk.isClose) {
+				stack.push(tk);
+			} else {
+				for (var j = stack.length - 1; j >= 0; j--) {
+					if (stack[j].name === tk.name) {
+						stack[j].paired = true;
+						tk.paired = true;
+						stack.splice(j, 1);
+						break;
+					}
+				}
+			}
+		}
+		var out = '';
+		var lastIdx = 0;
+		for (var k = 0; k < tokens.length; k++) {
+			if (!tokens[k].paired) {
+				out += str.slice(lastIdx, tokens[k].start);
+				lastIdx = tokens[k].end;
+			}
+		}
+		out += str.slice(lastIdx);
+		return out;
+	}
+
+	function cleanQuoteUnpairedBBCode(text) {
+		return String(text || '').replace(/\[quote\]([\s\S]*?)\[\/quote\]/gi, function (full, inner) {
+			return '[quote]' + removeUnpairedBBCodeInText(inner) + '[/quote]';
+		});
+	}
+
+	function utf8ByteLength(str) {
+		try {
+			if (typeof TextEncoder !== 'undefined') return new TextEncoder().encode(str).length;
+		} catch (e) {}
+		return unescape(encodeURIComponent(str)).length;
+	}
+
+	function initPostGuardAndTools(path) {
+		var ta = document.querySelector('#textarea[name="atc_content"], textarea[name="atc_content"]');
+		if (!ta) return;
+		var form = ta.closest('form');
+		if (!form || form.dataset.kfcPostGuard === '1') return;
+		form.dataset.kfcPostGuard = '1';
+
+		var titleInp = form.querySelector('input[name="atc_title"]');
+		var kwInp = form.querySelector('input[name="diy_guanjianci"]');
+
+		// 3.1 引用进入发帖页时自动清理 [quote] 内不配对的 BBCode
+		if (path === '/post.php' && /\[quote\]/i.test(ta.value || '')) {
+			var cleanedInit = cleanQuoteUnpairedBBCode(ta.value);
+			if (cleanedInit !== ta.value) {
+				ta.value = cleanedInit;
+				showToast('已自动清理引用内容中不配对的异常 BBCode 标签');
+			}
+		}
+
+		// 3.2 提交时自动备份发帖/回帖内容
+		form.addEventListener('submit', function () {
+			var content = ta.value || '';
+			if (!content.trim()) return;
+			try {
+				var payload = JSON.stringify({
+					title: titleInp ? titleInp.value : '',
+					content: content,
+					kw: kwInp ? kwInp.value : '',
+					path: path,
+					ts: Date.now()
+				});
+				if (typeof localStorage !== 'undefined') localStorage.setItem(POST_BACKUP_STORAGE_KEY, payload);
+			} catch (e) {}
+		});
+
+		// 3.3 发帖框上方快捷工具条（恢复备份 / 清理引用 BBCode / 统一站内域名）
+		var savedBackup = null;
+		try {
+			var rawBk = typeof localStorage !== 'undefined' ? localStorage.getItem(POST_BACKUP_STORAGE_KEY) : '';
+			if (rawBk) savedBackup = JSON.parse(rawBk);
+		} catch (e) {}
+
+		var helperBar = document.createElement('div');
+		helperBar.className = 'kfc-post-helper';
+		helperBar.id = 'kfc-post-helper';
+		var bkHtml = '';
+		if (savedBackup && savedBackup.content) {
+			bkHtml =
+				'<button type="button" class="kfc-mini-btn kfc-primary" id="kfc-bk-restore" title="上次提交时间：' + escapeHtml(formatTimeShort(savedBackup.ts)) + '">恢复上次提交内容</button>' +
+				'<button type="button" class="kfc-mini-btn" id="kfc-bk-clear">清除备份</button>';
+		}
+		helperBar.innerHTML =
+			bkHtml +
+			'<button type="button" class="kfc-mini-btn" id="kfc-post-clean-bb" title="移除 [quote] 块内不配对的 BBCode，防止排版错乱">清理引用异常BBCode</button>' +
+			'<button type="button" class="kfc-mini-btn" id="kfc-post-fix-domain" title="将正文中的历史绯月镜像域名统一为当前站点域名">统一站内域名</button>';
+
+		var mountAnchor = ta.parentNode;
+		if (mountAnchor) mountAnchor.insertBefore(helperBar, ta);
+
+		var restoreBtn = helperBar.querySelector('#kfc-bk-restore');
+		var clearBkBtn = helperBar.querySelector('#kfc-bk-clear');
+		if (restoreBtn && savedBackup) {
+			restoreBtn.addEventListener('click', function () {
+				if (ta.value.trim() && !confirm('当前输入框已有内容，确定用上次提交的备份覆盖吗？')) return;
+				ta.value = savedBackup.content || '';
+				if (titleInp && savedBackup.title && !titleInp.value.trim()) titleInp.value = savedBackup.title;
+				if (kwInp && savedBackup.kw && !kwInp.value.trim()) {
+					kwInp.value = savedBackup.kw;
+					kwInp.dispatchEvent(new Event('input', { bubbles: true }));
+				}
+				ta.focus();
+				showToast('已恢复上次提交的内容（' + formatTimeShort(savedBackup.ts) + '）');
+			});
+		}
+		if (clearBkBtn) {
+			clearBkBtn.addEventListener('click', function () {
+				try { if (typeof localStorage !== 'undefined') localStorage.removeItem(POST_BACKUP_STORAGE_KEY); } catch (e) {}
+				if (restoreBtn) restoreBtn.remove();
+				clearBkBtn.remove();
+				showToast('已清除本地发帖备份');
+			});
+		}
+		helperBar.querySelector('#kfc-post-clean-bb').addEventListener('click', function () {
+			var before = ta.value || '';
+			var after = cleanQuoteUnpairedBBCode(before);
+			if (after === before) {
+				showToast('未检测到引用块内的不配对 BBCode。');
+			} else {
+				ta.value = after;
+				showToast('已清理引用块内的异常 BBCode！');
+			}
+		});
+		helperBar.querySelector('#kfc-post-fix-domain').addEventListener('click', function () {
+			var domainRe = /https?:\/\/(?:bbs\.|www\.)?(?:2dkf|9moe|kfgal|ddgal|9gal|99gal|2dgal|kfacg|ikfol|fygal|bakabbs|365gal|365galgame|kforz|kfmax|9shenmi|kfpromax|9dkf)\.com/gi;
+			var before = ta.value || '';
+			var after = before.replace(domainRe, location.origin);
+			if (after === before) {
+				showToast('正文中未发现需要替换的旧绯月站内域名。');
+			} else {
+				ta.value = after;
+				showToast('已将正文中的站内链接统一为 ' + location.origin);
+			}
+		});
+
+		// 3.4 关键词输入框实时校验（中文逗号 / 超 5 个 / 单项超 16 字节）
+		if (kwInp) {
+			var warnBox = document.createElement('div');
+			warnBox.className = 'kfc-kw-warn';
+			warnBox.id = 'kfc-kw-warn';
+			warnBox.style.display = 'none';
+			if (kwInp.parentNode) kwInp.parentNode.appendChild(warnBox);
+
+			function validateKeywords() {
+				var raw = (kwInp.value || '').trim();
+				if (!raw) {
+					warnBox.style.display = 'none';
+					warnBox.innerHTML = '';
+					return;
+				}
+				var errs = [];
+				var hasCnComma = /[，、]/.test(raw);
+				if (hasCnComma) {
+					errs.push('检测到中文逗号「，」，站内关键词须用英文逗号「,」分隔');
+				}
+				var partsAll = raw.split(/[,，、]/).map(function (s) { return s.trim(); }).filter(Boolean);
+				if (partsAll.length > 5) {
+					errs.push('关键词已超过 5 个（当前 ' + partsAll.length + ' 个），多余部分将被忽略');
+				}
+				var tooLong = [];
+				partsAll.forEach(function (p) {
+					var blen = utf8ByteLength(p);
+					if (blen > 16) tooLong.push('「' + p + '」(' + blen + '字节)');
+				});
+				if (tooLong.length) {
+					errs.push('单个关键词超过 16 字节上限：' + tooLong.join('、'));
+				}
+				if (!errs.length) {
+					warnBox.style.display = 'none';
+					warnBox.innerHTML = '';
+					return;
+				}
+				warnBox.style.display = 'block';
+				warnBox.innerHTML = '⚠ ' + escapeHtml(errs.join('；')) +
+					(hasCnComma ? ' <button type="button" class="kfc-mini-btn" id="kfc-kw-fix-comma" style="margin-left:6px;">一键转为英文逗号</button>' : '');
+				var fixBtn = warnBox.querySelector('#kfc-kw-fix-comma');
+				if (fixBtn) {
+					fixBtn.addEventListener('click', function () {
+						kwInp.value = kwInp.value.replace(/[，、]+/g, ',');
+						validateKeywords();
+						kwInp.focus();
+					});
+				}
+			}
+			kwInp.addEventListener('input', validateKeywords);
+			kwInp.addEventListener('change', validateKeywords);
+			validateKeywords();
+		}
+	}
+
+	/* 4. 帖子页进阶工具（楼层发帖统计 / 批量买帖 / 购买帖子历史记录） */
+	function parseFloorsFromDoc(doc) {
+		var list = [];
+		var desktopFloors = doc.querySelectorAll('.k_rdfloor');
+		if (desktopFloors.length) {
+			desktopFloors.forEach(function (fl) {
+				var uEl = fl.querySelector('.k_uidlink, .readidmsbottom a[href*="profile.php"]');
+				var fEl = fl.querySelector('.k_floorhead > span:first-child, .readlou');
+				var uname = uEl ? uEl.textContent.trim() : '';
+				var flTxt = fEl ? fEl.textContent.trim().split(/\s+/)[0] : '';
+				if (uname) list.push({ user: uname, floor: flTxt || '?' });
+			});
+			return list;
+		}
+		var mobileFloors = doc.querySelectorAll('.k_read_floor');
+		mobileFloors.forEach(function (fl) {
+			var uEl = fl.querySelector('.k_read_user a, .k_uidlink, a[href*="profile.php"]');
+			var fEl = fl.querySelector('.k_read_floorno, .k_floorhead > span:first-child');
+			var uname = uEl ? uEl.textContent.trim() : '';
+			var flTxt = fEl ? fEl.textContent.trim().split(/\s+/)[0] : '';
+			if (uname) list.push({ user: uname, floor: flTxt || '?' });
+		});
+		return list;
+	}
+
+	function detectReadMaxPage() {
+		var maxP = 1;
+		var curM = (location.search || '').match(/[?&]page=(\d+)/i);
+		if (curM) maxP = Math.max(maxP, parseInt(curM[1], 10) || 1);
+		document.querySelectorAll('.pages a[href*="page="], .k_pages a[href*="page="], .k_m_pages a[href*="page="]').forEach(function (a) {
+			var m = (a.getAttribute('href') || '').match(/[?&]page=(\d+)/i);
+			if (m) maxP = Math.max(maxP, parseInt(m[1], 10) || 1);
+		});
+		return maxP;
+	}
+
+	function openFloorStatModal() {
+		var urlParams = new URLSearchParams(location.search || '');
+		var tid = urlParams.get('tid') || '';
+		var sf = urlParams.get('sf') || '';
+		if (!tid) { showToast('未识别到当前帖子 TID'); return; }
+		var maxPage = detectReadMaxPage();
+		var body =
+			'<div class="kfc-ig-bar" style="margin-top:0;">' +
+				'<label>起始页 <input type="number" id="kfc-st-start" min="1" max="' + maxPage + '" value="1"></label>' +
+				'<label>结束页 <input type="number" id="kfc-st-end" min="1" max="' + maxPage + '" value="' + Math.min(maxPage, 30) + '"></label>' +
+				'<label>间隔 <select id="kfc-st-delay"><option value="300" selected>0.3秒</option><option value="600">0.6秒</option><option value="1000">1秒</option></select></label>' +
+				'<span style="font-size:12px;opacity:.8;">（本帖共检测 ' + maxPage + ' 页）</span>' +
+			'</div>' +
+			'<div id="kfc-st-status" style="margin:6px 0;font-size:12px;">就绪：点击「开始统计」拉取所选页码范围并统计各用户发帖数与楼层。</div>' +
+			'<div id="kfc-st-res" style="max-height:46vh;overflow:auto;"></div>';
+		var footer =
+			'<button type="button" class="kfc-mini-btn kfc-primary" id="kfc-st-go">开始统计</button>' +
+			'<button type="button" class="kfc-mini-btn" id="kfc-st-stop" disabled>停止</button>' +
+			'<button type="button" class="kfc-mini-btn" id="kfc-st-copy" disabled>复制榜单</button>' +
+			'<button type="button" class="kfc-mini-btn" id="kfc-st-close">关闭</button>';
+		var modal = createIgModal('楼层发帖统计', body, footer);
+		var startInp = modal.mask.querySelector('#kfc-st-start');
+		var endInp = modal.mask.querySelector('#kfc-st-end');
+		var delaySel = modal.mask.querySelector('#kfc-st-delay');
+		var statusEl = modal.mask.querySelector('#kfc-st-status');
+		var resEl = modal.mask.querySelector('#kfc-st-res');
+		var goBtn = modal.mask.querySelector('#kfc-st-go');
+		var stopBtn = modal.mask.querySelector('#kfc-st-stop');
+		var copyBtn = modal.mask.querySelector('#kfc-st-copy');
+		modal.mask.querySelector('#kfc-st-close').addEventListener('click', function () { stopReq = true; modal.close(); });
+
+		var running = false;
+		var stopReq = false;
+		var lastCopyText = '';
+
+		stopBtn.addEventListener('click', function () { stopReq = true; stopBtn.disabled = true; });
+		copyBtn.addEventListener('click', function () {
+			if (lastCopyText) copyTextSafe(lastCopyText, '已复制楼层统计榜单到剪贴板');
+		});
+
+		goBtn.addEventListener('click', function () {
+			if (running) return;
+			var pStart = Math.max(1, parseInt(startInp.value, 10) || 1);
+			var pEnd = Math.max(pStart, parseInt(endInp.value, 10) || pStart);
+			var delayMs = Math.max(150, parseInt(delaySel.value, 10) || 300);
+			var curPage = parseInt(urlParams.get('page') || '1', 10) || 1;
+			running = true;
+			stopReq = false;
+			goBtn.disabled = true;
+			stopBtn.disabled = false;
+			copyBtn.disabled = true;
+			resEl.innerHTML = '';
+
+			var counts = {};
+			var totalFloors = 0;
+			var cur = pStart;
+
+			function addFloors(arr) {
+				arr.forEach(function (it) {
+					totalFloors++;
+					if (!counts[it.user]) counts[it.user] = { user: it.user, count: 0, floors: [] };
+					counts[it.user].count++;
+					counts[it.user].floors.push(it.floor);
+				});
+			}
+
+			function renderTable(done) {
+				var rows = Object.keys(counts).map(function (k) { return counts[k]; });
+				rows.sort(function (a, b) { return b.count - a.count || a.user.localeCompare(b.user); });
+				var html = '<table class="kfc-stat-tbl"><thead><tr><th width="46">名次</th><th width="140">用户名</th><th width="64">楼层数</th><th>所在楼层</th></tr></thead><tbody>';
+				var copyLines = [];
+				rows.forEach(function (r, idx) {
+					var flList = r.floors.slice(0, 25).join('、') + (r.floors.length > 25 ? ' 等' + r.floors.length + '楼' : '');
+					html += '<tr><td>' + (idx + 1) + '</td><td><a href="profile.php?action=show&username=' + encodeURIComponent(r.user) + '" target="_blank">' + escapeHtml(r.user) + '</a></td><td><b>' + r.count + '</b></td><td>' + escapeHtml(flList) + '</td></tr>';
+					copyLines.push((idx + 1) + '. ' + r.user + '：' + r.count + '楼（' + r.floors.slice(0, 15).join('、') + (r.floors.length > 15 ? '…' : '') + '）');
+				});
+				html += '</tbody></table>';
+				resEl.innerHTML = rows.length ? html : '<div style="padding:10px;opacity:.75;">未统计到有效楼层数据。</div>';
+				lastCopyText = copyLines.join('\n');
+				if (done) {
+					running = false;
+					goBtn.disabled = false;
+					stopBtn.disabled = true;
+					copyBtn.disabled = !rows.length;
+					statusEl.textContent = (stopReq ? '已手动停止：' : '统计完成：') + '共扫描 ' + (cur - pStart) + ' 页，累计 ' + totalFloors + ' 楼、' + rows.length + ' 位参与用户。';
+				}
+			}
+
+			function step() {
+				if (stopReq || cur > pEnd) { renderTable(true); return; }
+				statusEl.textContent = '正在扫描第 ' + cur + ' / ' + pEnd + ' 页（已统计 ' + totalFloors + ' 楼）…';
+				if (cur === curPage) {
+					addFloors(parseFloorsFromDoc(document));
+					cur++;
+					renderTable(false);
+					setTimeout(step, 50);
+					return;
+				}
+				var pageUrl = location.origin + '/read.php?tid=' + encodeURIComponent(tid) + (sf ? '&sf=' + encodeURIComponent(sf) : '') + '&page=' + cur;
+				fetch(pageUrl, { credentials: 'same-origin' })
+					.then(function (r) { return r.text(); })
+					.then(function (html) {
+						var doc = new DOMParser().parseFromString(html, 'text/html');
+						addFloors(parseFloorsFromDoc(doc));
+						cur++;
+						renderTable(false);
+						setTimeout(step, delayMs);
+					})
+					.catch(function () {
+						cur++;
+						setTimeout(step, delayMs);
+					});
+			}
+			step();
+		});
+	}
+
+	function openBuyLogModal() {
+		var allLogs = loadBuyThreadLog();
+		var body =
+			'<div class="kfc-ig-bar" style="margin-top:0;">' +
+				'<input type="text" id="kfc-bl-filter" placeholder="按标题 / TID 搜索…" style="flex:1;min-width:160px;">' +
+				'<span id="kfc-bl-cnt" style="font-size:12px;">共 ' + allLogs.length + ' 条记录</span>' +
+			'</div>' +
+			'<div id="kfc-bl-list" style="max-height:50vh;overflow:auto;"></div>';
+		var footer =
+			'<button type="button" class="kfc-mini-btn kfc-ig-danger" id="kfc-bl-clear">清空记录</button>' +
+			'<button type="button" class="kfc-mini-btn kfc-primary" id="kfc-bl-close">关闭</button>';
+		var modal = createIgModal('购买帖子历史记录', body, footer);
+		var filterInp = modal.mask.querySelector('#kfc-bl-filter');
+		var cntEl = modal.mask.querySelector('#kfc-bl-cnt');
+		var listEl = modal.mask.querySelector('#kfc-bl-list');
+		modal.mask.querySelector('#kfc-bl-close').addEventListener('click', modal.close);
+		modal.mask.querySelector('#kfc-bl-clear').addEventListener('click', function () {
+			if (!allLogs.length) return;
+			if (!confirm('确定清空全部 ' + allLogs.length + ' 条购买帖子记录吗？')) return;
+			allLogs = [];
+			saveBuyThreadLog([]);
+			render();
+			showToast('已清空购买帖子记录');
+		});
+
+		function render() {
+			var q = (filterInp.value || '').trim().toLowerCase();
+			var rows = q ? allLogs.filter(function (x) {
+				return (x.title || '').toLowerCase().indexOf(q) !== -1 || String(x.tid || '').indexOf(q) !== -1;
+			}) : allLogs;
+			cntEl.textContent = '显示 ' + rows.length + ' / ' + allLogs.length + ' 条';
+			if (!rows.length) {
+				listEl.innerHTML = '<div style="padding:14px;text-align:center;opacity:.75;">暂无匹配的购买帖子记录（使用助手“购买帖子不跳转”或“批量买帖”后将自动记录）</div>';
+				return;
+			}
+			var html = '<table class="kfc-stat-tbl"><thead><tr><th width="128">购买时间</th><th>帖子标题</th><th width="76">费用</th></tr></thead><tbody>';
+			rows.slice(0, 300).forEach(function (it) {
+				html += '<tr><td>' + escapeHtml(formatTimeShort(it.ts)) + '</td><td><a href="' + escapeHtml(it.link || ('read.php?tid=' + it.tid)) + '" target="_blank">' + escapeHtml(it.title || ('帖子 #' + it.tid)) + '</a></td><td>' + escapeHtml(it.price || '已支付') + '</td></tr>';
+			});
+			html += '</tbody></table>';
+			listEl.innerHTML = html;
+		}
+		filterInp.addEventListener('input', render);
+		render();
+	}
+
+	function runBatchBuyCurrentPage() {
+		var btns = [];
+		document.querySelectorAll('input[type="button"][value*="愿意购买"]').forEach(function (btn) {
+			if (btn.disabled) return;
+			var url = btn.dataset.kfcBuyUrl || '';
+			if (!url) {
+				var oc = btn.getAttribute('onclick') || '';
+				var m = oc.match(/location(?:\.href)?\s*=\s*['"]([^'"]+)['"]/i);
+				if (m) url = m[1];
+			}
+			if (!url) return;
+			var info = btn.dataset.kfcBuyInfo || (btn.closest('fieldset') ? btn.closest('fieldset').textContent : btn.value || '').trim();
+			btns.push({ btn: btn, url: url, info: info });
+		});
+		if (!btns.length) {
+			showToast('当前页未检测到待购买的隐藏楼层。');
+			return;
+		}
+		if (!confirm('当前页检测到 ' + btns.length + ' 处未购买隐藏内容，确定依次批量购买吗？')) return;
+		var i = 0;
+		var ok = 0;
+		function step() {
+			if (i >= btns.length) {
+				showToast('批量买帖完成（成功发起 ' + ok + ' / ' + btns.length + ' 处），正在刷新页面内容…', 3500);
+				setTimeout(function () { location.reload(); }, 900);
+				return;
+			}
+			var item = btns[i++];
+			item.btn.disabled = true;
+			item.btn.value = '批量购买中(' + i + '/' + btns.length + ')…';
+			fetch(item.url, { credentials: 'include' })
+				.then(function () {
+					ok++;
+					recordBuyThreadLog(item.url, item.info);
+					setTimeout(step, 350);
+				})
+				.catch(function () {
+					item.btn.disabled = false;
+					setTimeout(step, 350);
+				});
+		}
+		step();
+	}
+
+	function initReadAdvancedTools() {
+		if (document.getElementById('kfc-read-tools')) return;
+		var host = isMobilePage
+			? (document.getElementById('kfc-m-goto') || document.querySelector('.k_read_head, .k_read_title'))
+			: (document.getElementById('kfc-kfol-goto') || document.querySelector('.k_rdhead_btns'));
+		if (!host || !host.parentNode) return;
+
+		var wrap = document.createElement('div');
+		wrap.className = 'kfc-read-tools';
+		wrap.id = 'kfc-read-tools';
+		wrap.innerHTML =
+			'<button type="button" class="kfc-mini-btn" id="kfc-rt-stat" title="跨页统计本帖各用户的回复数与所在楼层">楼层统计</button>' +
+			'<button type="button" class="kfc-mini-btn" id="kfc-rt-buyall" title="依次购买当前页所有未购买的隐藏楼层">批量买帖</button>' +
+			'<button type="button" class="kfc-mini-btn" id="kfc-rt-buylog" title="查看本地保存的购买帖子历史记录">购买记录</button>';
+
+		if (host.id === 'kfc-kfol-goto' || host.id === 'kfc-m-goto') {
+			host.parentNode.insertBefore(wrap, host.nextSibling);
+		} else {
+			host.appendChild(wrap);
+		}
+
+		wrap.querySelector('#kfc-rt-stat').addEventListener('click', openFloorStatModal);
+		wrap.querySelector('#kfc-rt-buyall').addEventListener('click', runBatchBuyCurrentPage);
+		wrap.querySelector('#kfc-rt-buylog').addEventListener('click', openBuyLogModal);
+	}
+
+	/* 5. 短消息批量筛选（全选未读 / 全选系统 / 反选）与银行直达 */
+	function initMessageEnhance() {
+		if (!document.body || document.body.dataset.kfcMsgInit === '1') return;
+		document.body.dataset.kfcMsgInit = '1';
+
+		// 5.1 列表页快捷勾选按钮
+		var chkAllBtn = document.querySelector('input[name="chkall"]');
+		if (chkAllBtn && chkAllBtn.parentNode && !document.getElementById('kfc-msg-unread')) {
+			var form = chkAllBtn.closest('form') || document;
+			function getMsgCheckboxes() {
+				return Array.prototype.slice.call(form.querySelectorAll('input[type="checkbox"]')).filter(function (c) {
+					return c.name !== 'ifsave';
+				});
+			}
+			function makeBtn(id, text, handler) {
+				var b = document.createElement('input');
+				b.type = 'button';
+				b.id = id;
+				b.value = text;
+				b.className = chkAllBtn.className || 'kfc-mini-btn';
+				b.style.marginLeft = '4px';
+				b.addEventListener('click', handler);
+				return b;
+			}
+			var btnUnread = makeBtn('kfc-msg-unread', '选未读', function () {
+				var cnt = 0;
+				getMsgCheckboxes().forEach(function (chk) {
+					var row = chk.closest('tr, .k_m_msg_item, .k_msg_item');
+					if (!row) return;
+					var cells = row.querySelectorAll('td');
+					var readTxt = cells.length >= 6 ? (cells[5].textContent || '').trim() : (row.textContent || '');
+					var isUnread = readTxt === '否' || /未读/.test(readTxt) || row.classList.contains('unread') || !!row.querySelector('.k_msg_unread');
+					chk.checked = isUnread;
+					if (isUnread) cnt++;
+				});
+				showToast('已选中 ' + cnt + ' 条未读短消息');
+			});
+			var btnSys = makeBtn('kfc-msg-sys', '选系统', function () {
+				var cnt = 0;
+				getMsgCheckboxes().forEach(function (chk) {
+					var row = chk.closest('tr, .k_m_msg_item, .k_msg_item');
+					if (!row) return;
+					var cells = row.querySelectorAll('td');
+					var senderTxt = cells.length >= 3 ? (cells[2].textContent || '').trim() : (row.textContent || '');
+					var isSys = /^(SYSTEM|系统|系统消息)$/i.test(senderTxt) || /\bSYSTEM\b/.test(senderTxt);
+					chk.checked = isSys;
+					if (isSys) cnt++;
+				});
+				showToast('已选中 ' + cnt + ' 条系统短消息');
+			});
+			var btnInv = makeBtn('kfc-msg-inv', '反选', function () {
+				var cnt = 0;
+				getMsgCheckboxes().forEach(function (chk) {
+					chk.checked = !chk.checked;
+					if (chk.checked) cnt++;
+				});
+				showToast('已反选，当前选中 ' + cnt + ' 条');
+			});
+			var ref = chkAllBtn.nextSibling;
+			chkAllBtn.parentNode.insertBefore(btnUnread, ref);
+			chkAllBtn.parentNode.insertBefore(btnSys, ref);
+			chkAllBtn.parentNode.insertBefore(btnInv, ref);
+		}
+
+		// 5.2 阅读短消息页：转账/银行通知补充个人资料链接与银行直达按钮
+		var msgReadBox = document.querySelector('.k_msg_read_body, .k_msg_content, .k_msg_body, .thread2');
+		if (msgReadBox && /论坛银行|转帐|转账|KFB|贡献/.test(msgReadBox.textContent || '')) {
+			var html = msgReadBox.innerHTML;
+			if (/会员\[([^\[\]<>]+)\]通过论坛银行/.test(html) && !msgReadBox.querySelector('a[href*="profile.php?action=show&username="]')) {
+				msgReadBox.innerHTML = html.replace(/会员\[([^\[\]<>]+)\]通过论坛银行/g, function (all, uname) {
+					return '会员[<a href="profile.php?action=show&username=' + encodeURIComponent(uname) + '" target="_blank">' + escapeHtml(uname) + '</a>]通过论坛银行';
+				});
+			}
+			if (!document.getElementById('kfc-msg-bank-lnk')) {
+				var bankLink = document.createElement('a');
+				bankLink.id = 'kfc-msg-bank-lnk';
+				bankLink.href = 'hack.php?H_name=bank';
+				bankLink.className = 'kfc-mini-btn';
+				bankLink.style.cssText = 'display:inline-block;margin-top:8px;text-decoration:none;';
+				bankLink.textContent = '前往 KFB 银行 →';
+				msgReadBox.appendChild(document.createElement('br'));
+				msgReadBox.appendChild(bankLink);
+			}
+		}
+	}
+
+	/* 6. 关键词 / 被 @ 记录页（guanjianci.php）：屏蔽黑名单用户提醒 + 用户名资料链接 */
+	function initGuanJianCiEnhance() {
+		if (!document.body || document.body.dataset.kfcGjcInit === '1') return;
+		document.body.dataset.kfcGjcInit = '1';
+
+		var rows = document.querySelectorAll('.k_gjc_tbl tbody tr, table.k_gjc_tbl tr, .kf_share1 tr');
+		var hiddenCnt = 0;
+		rows.forEach(function (tr) {
+			if (!tr.cells || tr.cells.length < 2 || tr.querySelector('th')) return;
+			// 识别用户名（链接或末列纯文本作者）
+			var uname = '';
+			var profLink = tr.querySelector('a[href*="profile.php?action=show"]');
+			if (profLink) {
+				uname = profLink.textContent.trim();
+			} else if (tr.cells.length >= 3) {
+				var candCell = tr.cells[tr.cells.length - 1];
+				var candTxt = (candCell.textContent || '').trim();
+				if (candTxt && !/^\d+$/.test(candTxt) && !/\d+日|\d+前|\d{4}-\d{2}/.test(candTxt) && !candCell.querySelector('a')) {
+					uname = candTxt;
+					candCell.innerHTML = '<a href="profile.php?action=show&username=' + encodeURIComponent(uname) + '" target="_blank">' + escapeHtml(uname) + '</a>';
+				}
+			}
+			if (KFOL_CFG.blockUserAtTips && uname && isBlockedUserInFid(uname, '')) {
+				tr.style.display = 'none';
+				tr.dataset.kfcBlockedAt = '1';
+				hiddenCnt++;
+			}
+		});
+
+		if (hiddenCnt > 0) {
+			var sub = document.querySelector('.k_gjc_sub') || document.querySelector('.k_gjc_head');
+			if (sub) {
+				var badge = document.createElement('span');
+				badge.className = 'kfc-rate-badge is-warn';
+				badge.textContent = '已屏蔽 ' + hiddenCnt + ' 条黑名单记录';
+				sub.appendChild(badge);
+			}
+		}
+	}
+
+	/* 7. 会员排行页（kf_no1.php）：去内联亮色 hover + 用户名直达个人资料 + 本人高亮 */
+	function initForumRankEnhance(user) {
+		if (!document.body || document.body.dataset.kfcNo1Init === '1') return;
+		document.body.dataset.kfcNo1Init = '1';
+		var myLower = (user && user.name) ? user.name.toLowerCase() : '';
+		var myRow = null;
+		var myRank = '';
+
+		document.querySelectorAll('table.kf_no11 tr').forEach(function (tr) {
+			if (tr.hasAttribute('onmouseover')) tr.removeAttribute('onmouseover');
+			if (tr.hasAttribute('onmouseout')) tr.removeAttribute('onmouseout');
+			if (tr.style && tr.style.backgroundColor) tr.style.backgroundColor = '';
+			if (!tr.cells || tr.cells.length < 3) return;
+			var rkTxt = (tr.cells[0].textContent || '').trim();
+			if (!/^\d+$/.test(rkTxt)) return;
+			var nameTd = tr.cells[1];
+			var uname = (nameTd.textContent || '').trim();
+			if (!uname) return;
+			if (!nameTd.querySelector('a')) {
+				nameTd.innerHTML = '<a href="profile.php?action=show&username=' + encodeURIComponent(uname) + '" target="_blank">' + escapeHtml(uname) + '</a>';
+			}
+			if (myLower && uname.toLowerCase() === myLower) {
+				tr.classList.add('kfc-ig-me');
+				myRow = tr;
+				myRank = rkTxt;
+			}
+		});
+
+		if (myRow && myRank) {
+			var firstTd = document.querySelector('table.kf_no11 td');
+			if (firstTd) {
+				var jmp = document.createElement('a');
+				jmp.href = 'javascript:;';
+				jmp.style.cssText = 'margin-left:10px;font-weight:bold;text-decoration:underline;';
+				jmp.textContent = '[定位到我的第 ' + myRank + ' 名]';
+				jmp.addEventListener('click', function (e) {
+					e.preventDefault();
+					myRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
+				});
+				firstTd.appendChild(jmp);
+			}
+		}
+	}
+
+	/* 8. 个人资料修改页（profile.php?action=modify）：每页回复数自动同步到助手配置 */
+	function initModifyPerPageSync() {
+		var pNumSel = document.querySelector('select[name="p_num"]');
+		if (!pNumSel || pNumSel.dataset.kfcSyncInit === '1') return;
+		pNumSel.dataset.kfcSyncInit = '1';
+
+		var hint = document.createElement('span');
+		hint.className = 'k_pm_hint';
+		hint.style.marginLeft = '6px';
+		hint.textContent = '（助手当前电梯/页码同步值：' + (KFOL_CFG.perPageFloorNum || 20) + ' 楼/页）';
+		if (pNumSel.parentNode) pNumSel.parentNode.appendChild(hint);
+
+		var form = pNumSel.closest('form');
+		if (form) {
+			form.addEventListener('submit', function () {
+				var v = parseInt(pNumSel.value, 10);
+				if (isNaN(v)) return;
+				var nextVal = v > 0 ? v : 20;
+				if (KFOL_CFG.perPageFloorNum !== nextVal) {
+					KFOL_CFG.perPageFloorNum = nextVal;
+					saveKfolCfg(KFOL_CFG);
+				}
+			});
+		}
+	}
+
+	/* 9. 贡献银行页（hack.php?H_name=bank）：批量转账给多人 */
+	function parseBankBatchLines(raw, defAmt, defMemo) {
+		var lines = String(raw || '').split(/\r?\n/);
+		var entries = [];
+		var errors = [];
+		for (var i = 0; i < lines.length; i++) {
+			var line = lines[i].trim();
+			if (!line) continue;
+			var uname = '';
+			var amtStr = '';
+			var memo = '';
+			if (line.indexOf(':') !== -1 || line.indexOf('：') !== -1) {
+				var sp = line.split(/[:：]/);
+				uname = (sp[0] || '').trim();
+				amtStr = (sp[1] || '').trim();
+				memo = sp.slice(2).join(':').trim();
+			} else {
+				var parts = line.split(/\s+/);
+				uname = (parts[0] || '').trim();
+				amtStr = (parts[1] || '').trim();
+				memo = parts.slice(2).join(' ').trim();
+			}
+			if (!uname) {
+				errors.push('第 ' + (i + 1) + ' 行缺少用户名');
+				continue;
+			}
+			var amt = amtStr ? parseFloat(amtStr) : defAmt;
+			if (isNaN(amt) || amt < 0.1 || amt > 10) {
+				errors.push('第 ' + (i + 1) + ' 行「' + uname + '」数额无效（须在 0.1 ~ 10 贡献之间）');
+				continue;
+			}
+			amt = Math.round(amt * 100) / 100;
+			entries.push({ user: uname, amount: amt, memo: memo || defMemo || '' });
+		}
+		return { entries: entries, errors: errors };
+	}
+
+	function initBankBatchTransfer() {
+		if (document.getElementById('kfc-bank-batch')) return;
+		var form3 = document.querySelector('form[name="form3"]');
+		var anchor = form3 || document.querySelector('.k_bank_card, .bank1');
+		if (!anchor || !anchor.parentNode) return;
+
+		var box = document.createElement('div');
+		box.className = 'kfc-bank-batch';
+		box.id = 'kfc-bank-batch';
+		box.innerHTML =
+			'<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">' +
+				'<b>批量转账给多人（贡献）</b>' +
+				'<button type="button" class="kfc-mini-btn" id="kfc-bb-toggle">展开批量转账 ▾</button>' +
+			'</div>' +
+			'<div id="kfc-bb-body" style="display:none;margin-top:8px;">' +
+				'<div style="font-size:12px;opacity:.85;margin-bottom:6px;">每行一位收款人，支持 <code>用户名 金额 附言</code> 或 <code>用户名:金额</code>（金额留空则使用下方默认金额，单笔限 0.1 ~ 10 贡献）。</div>' +
+				'<textarea id="kfc-bb-list" rows="5" placeholder="示例：\n用户名A 1 感谢分享\n用户名B 2.5\n用户名C"></textarea>' +
+				'<div class="kfc-ig-bar" style="margin:6px 0;">' +
+					'<label>默认金额(贡献) <input type="number" id="kfc-bb-def-amt" step="0.1" min="0.1" max="10" value="1" style="width:66px;"></label>' +
+					'<label>默认附言 <input type="text" id="kfc-bb-def-memo" placeholder="选填，可留空" style="width:160px;"></label>' +
+					'<label>间隔 <select id="kfc-bb-delay"><option value="1200" selected>1.2秒</option><option value="2000">2秒</option><option value="3000">3秒</option></select></label>' +
+				'</div>' +
+				'<div class="kfc-ig-bar" style="margin:6px 0;">' +
+					'<button type="button" class="kfc-mini-btn" id="kfc-bb-check">校验清单</button>' +
+					'<button type="button" class="kfc-mini-btn kfc-primary" id="kfc-bb-start">开始批量转账</button>' +
+					'<button type="button" class="kfc-mini-btn" id="kfc-bb-stop" disabled>停止</button>' +
+					'<span class="kfc-mybp-status" id="kfc-bb-status">就绪</span>' +
+				'</div>' +
+				'<div id="kfc-bb-res" class="kfc-ig-reswrap"></div>' +
+			'</div>';
+
+		anchor.parentNode.insertBefore(box, anchor.nextSibling);
+
+		var bodyEl = box.querySelector('#kfc-bb-body');
+		var toggleBtn = box.querySelector('#kfc-bb-toggle');
+		var listTa = box.querySelector('#kfc-bb-list');
+		var defAmtInp = box.querySelector('#kfc-bb-def-amt');
+		var defMemoInp = box.querySelector('#kfc-bb-def-memo');
+		var delaySel = box.querySelector('#kfc-bb-delay');
+		var checkBtn = box.querySelector('#kfc-bb-check');
+		var startBtn = box.querySelector('#kfc-bb-start');
+		var stopBtn = box.querySelector('#kfc-bb-stop');
+		var statusEl = box.querySelector('#kfc-bb-status');
+		var resEl = box.querySelector('#kfc-bb-res');
+
+		var running = false;
+		var stopReq = false;
+
+		toggleBtn.addEventListener('click', function () {
+			var open = bodyEl.style.display !== 'none';
+			bodyEl.style.display = open ? 'none' : 'block';
+			toggleBtn.textContent = open ? '展开批量转账 ▾' : '收起批量转账 ▴';
+		});
+
+		function getParsed() {
+			var defAmt = parseFloat(defAmtInp.value);
+			var defMemo = (defMemoInp.value || '').trim();
+			return parseBankBatchLines(listTa.value, defAmt, defMemo);
+		}
+
+		checkBtn.addEventListener('click', function () {
+			var p = getParsed();
+			if (p.errors.length) {
+				statusEl.textContent = '校验失败：' + p.errors[0];
+				showToast(p.errors.slice(0, 3).join('；'), 5000);
+				return;
+			}
+			if (!p.entries.length) {
+				statusEl.textContent = '请输入至少一行收款人。';
+				return;
+			}
+			var sum = p.entries.reduce(function (acc, x) { return acc + x.amount; }, 0);
+			sum = Math.round(sum * 100) / 100;
+			statusEl.textContent = '校验通过：共 ' + p.entries.length + ' 笔，合计 ' + sum + ' 贡献。';
+		});
+
+		stopBtn.addEventListener('click', function () {
+			if (!running) return;
+			stopReq = true;
+			stopBtn.disabled = true;
+			statusEl.textContent = '正在停止批量转账…';
+		});
+
+		startBtn.addEventListener('click', function () {
+			if (running) return;
+			var p = getParsed();
+			if (p.errors.length) {
+				showToast('格式有误：' + p.errors[0], 4500);
+				return;
+			}
+			if (!p.entries.length) {
+				showToast('请先填写收款人列表。');
+				return;
+			}
+			var totalAmt = Math.round(p.entries.reduce(function (acc, x) { return acc + x.amount; }, 0) * 100) / 100;
+			var preview = p.entries.slice(0, 8).map(function (x) {
+				return '· ' + x.user + '：' + x.amount + ' 贡献' + (x.memo ? '（' + x.memo + '）' : '');
+			}).join('\n') + (p.entries.length > 8 ? '\n…等共 ' + p.entries.length + ' 人' : '');
+			if (!confirm('确认向以下 ' + p.entries.length + ' 位用户共转账 ' + totalAmt + ' 贡献吗？\n\n' + preview)) return;
+
+			running = true;
+			stopReq = false;
+			startBtn.disabled = true;
+			checkBtn.disabled = true;
+			stopBtn.disabled = false;
+			listTa.disabled = true;
+			resEl.innerHTML = '';
+			var sumEl = document.createElement('div'); sumEl.className = 'kfc-mybp-sum';
+			var logEl = document.createElement('div'); logEl.className = 'kfc-mybp-log';
+			resEl.appendChild(sumEl); resEl.appendChild(logEl);
+
+			var idx = 0, okCnt = 0, failCnt = 0, spent = 0;
+			var delayMs = Math.max(800, parseInt(delaySel.value, 10) || 1200);
+			var actionUrl = (form3 && form3.getAttribute('action')) ? form3.getAttribute('action') : 'hack.php?H_name=bank&';
+
+			function addLog(msg, isErr) {
+				var d = document.createElement('div');
+				d.className = 'kfc-mybp-log-line' + (isErr ? ' kfc-err' : '');
+				d.textContent = msg;
+				logEl.appendChild(d);
+				logEl.scrollTop = logEl.scrollHeight;
+			}
+
+			function upd(fin) {
+				var txt = (fin ? '批量转账结束：' : '正在批量转账：') +
+					'已处理 ' + idx + '/' + p.entries.length + ' ｜ 成功 ' + okCnt + ' ｜ 失败 ' + failCnt + ' ｜ 已转出 ' + (Math.round(spent * 100) / 100) + ' 贡献';
+				sumEl.textContent = txt;
+				statusEl.textContent = txt;
+			}
+
+			function finish() {
+				running = false;
+				startBtn.disabled = false;
+				checkBtn.disabled = false;
+				stopBtn.disabled = true;
+				listTa.disabled = false;
+				upd(true);
+			}
+
+			function step() {
+				if (stopReq || idx >= p.entries.length) {
+					if (stopReq) addLog('[中止] 已手动停止批量转账', true);
+					finish();
+					return;
+				}
+				var item = p.entries[idx];
+				upd(false);
+				var params = new URLSearchParams();
+				params.set('action', 'virement');
+				params.set('pwuser', item.user);
+				params.set('to_money', String(item.amount));
+				params.set('memo', item.memo);
+				fetch(actionUrl, {
+					method: 'POST',
+					credentials: 'same-origin',
+					headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+					body: params.toString()
+				})
+					.then(function (r) { return r.text(); })
+					.then(function (html) {
+						idx++;
+						var plain = parsePlainText(html);
+						if (/完成转[帐账]|转[帐账]成功/.test(plain)) {
+							okCnt++;
+							spent += item.amount;
+							addLog('#' + idx + ' ' + item.user + ' +' + item.amount + ' 贡献 — 成功', false);
+						} else {
+							failCnt++;
+							var errM = plain.match(/(?:提示信息|错误|不存在|不足)[^。！!\n]{0,40}/);
+							addLog('#' + idx + ' ' + item.user + ' +' + item.amount + ' 贡献 — 失败：' + (errM ? errM[0] : plain.slice(0, 60) || '未知返回'), true);
+						}
+						upd(false);
+						setTimeout(step, delayMs);
+					})
+					.catch(function (err) {
+						idx++;
+						failCnt++;
+						addLog('#' + idx + ' ' + item.user + ' — 网络异常（请核对银行操作记录）：' + (err && err.message || '超时'), true);
+						upd(false);
+						setTimeout(step, delayMs);
+					});
+			}
+			step();
+		});
+	}
+
+	/* -------------------- 6. 版本更新右上角日志提示卡片 -------------------- */
+	function getLastSeenVersion() {
+		try {
+			var v = hasGM ? GM_getValue(LAST_VER_STORAGE_KEY, '') : '';
+			if (!v && typeof localStorage !== 'undefined') v = localStorage.getItem(LAST_VER_STORAGE_KEY) || '';
+			return String(v || '');
+		} catch (e) {
+			return '';
+		}
+	}
+
+	function setLastSeenVersion(ver) {
+		try {
+			if (hasGM) GM_setValue(LAST_VER_STORAGE_KEY, ver);
+			if (typeof localStorage !== 'undefined') localStorage.setItem(LAST_VER_STORAGE_KEY, ver);
+		} catch (e) {}
+	}
+
+	function showUpdateNoticePopup(force) {
+		if (!document.body) return;
+		if (!force) {
+			if (!KFOL_CFG.showUpdateNotice) return;
+			if (document.querySelector('meta[http-equiv="refresh" i]')) return;
+			if (!document.querySelector('.topmenuo, #topmenu')) return;
+			var lastVer = getLastSeenVersion();
+			if (lastVer === SCRIPT_VERSION) return;
+		}
+		var existing = document.getElementById('kfc-upd-card');
+		if (existing) existing.remove();
+
+		var card = document.createElement('div');
+		card.id = 'kfc-upd-card';
+		card.className = 'kfc-upd-card';
+		var itemsHtml = CURRENT_CHANGELOG.map(function (line) {
+			return '<li>' + escapeHtml(line) + '</li>';
+		}).join('');
+		card.innerHTML =
+			'<div class="kfc-upd-h">' +
+				'<span>KF 经典旧版界面已更新至 v' + escapeHtml(SCRIPT_VERSION) + '</span>' +
+				'<button type="button" class="kfc-upd-x" id="kfc-upd-x" title="关闭">×</button>' +
+			'</div>' +
+			'<div class="kfc-upd-b">' +
+				'<ul class="kfc-upd-list">' + itemsHtml + '</ul>' +
+			'</div>' +
+			'<div class="kfc-upd-f">' +
+				'<label><input type="checkbox" id="kfc-upd-mute"' + (!KFOL_CFG.showUpdateNotice ? ' checked' : '') + '> 不再提示更新日志</label>' +
+				'<button type="button" class="kfc-mini-btn kfc-primary" id="kfc-upd-ok">我知道了</button>' +
+			'</div>';
+		document.body.appendChild(card);
+
+		var muteChk = card.querySelector('#kfc-upd-mute');
+		muteChk.addEventListener('change', function () {
+			KFOL_CFG.showUpdateNotice = !muteChk.checked;
+			saveKfolCfg(KFOL_CFG);
+			showToast(muteChk.checked ? '已关闭版本更新日志弹窗（可在助手设置中重新开启）' : '已重新开启版本更新日志弹窗');
+		});
+
+		function dismiss() {
+			setLastSeenVersion(SCRIPT_VERSION);
+			if (card.parentNode) card.parentNode.removeChild(card);
+		}
+		card.querySelector('#kfc-upd-x').addEventListener('click', dismiss);
+		card.querySelector('#kfc-upd-ok').addEventListener('click', dismiss);
+	}
+	openUpdateNoticeRef = showUpdateNoticePopup;
 
 	/* =========================================================================
 	 * 五、启动样式注入与 DOM 观察器（document-start 同步注入 + 立即清扫新版美化样式）
@@ -9219,7 +12982,14 @@ html body .k_tl_row.kfc-kfol-follow {
 					node.id === 'kfc-m-cfg-entry' ||
 					node.id === 'kfc-mybp-bar-row' ||
 					node.id === 'kfc-mybp-bar' ||
-					(node.classList && (node.classList.contains('kfc-kfol-end') || node.classList.contains('kfc-kfol-tpages') || node.classList.contains('kfc-kfol-follow-tag') || node.classList.contains('kfc-m-emoji-box') || node.classList.contains('kfc-zd-op') || node.classList.contains('kfc-prf-act') || node.classList.contains('kfc-box-act') || node.classList.contains('kfc-box-sep') || node.classList.contains('kfc-mybp-sum') || node.classList.contains('kfc-mybp-log')))
+					node.id === 'kfc-ig-modal-mask' ||
+					node.id === 'kfc-upd-card' ||
+					node.id === 'kfc-read-tools' ||
+					node.id === 'kfc-post-helper' ||
+					node.id === 'kfc-kw-warn' ||
+					node.id === 'kfc-bank-batch' ||
+					(node.id && node.id.indexOf('kfc-ig-') === 0) ||
+					(node.classList && (node.classList.contains('kfc-kfol-end') || node.classList.contains('kfc-kfol-tpages') || node.classList.contains('kfc-kfol-follow-tag') || node.classList.contains('kfc-m-emoji-box') || node.classList.contains('kfc-zd-op') || node.classList.contains('kfc-prf-act') || node.classList.contains('kfc-box-act') || node.classList.contains('kfc-box-sep') || node.classList.contains('kfc-mybp-sum') || node.classList.contains('kfc-mybp-log') || node.classList.contains('kfc-ig-bar') || node.classList.contains('kfc-ig-reswrap') || node.classList.contains('kfc-ig-ptbar') || node.classList.contains('kfc-ig-logbar') || node.classList.contains('kfc-rate-badge') || node.classList.contains('kfc-post-helper') || node.classList.contains('kfc-bank-batch') || node.classList.contains('kfc-read-tools')))
 				) continue;
 				cleanBeautifyEffects(node);
 				if (CURRENT_THEME.darkMode && !CURRENT_THEME.customUrl && (node.tagName === 'IFRAME' || (node.querySelector && node.querySelector('iframe')))) {
@@ -9258,6 +13028,7 @@ html body .k_tl_row.kfc-kfol-follow {
 			}
 		}
 		if (KFOL_ENABLED) initKFOnline();
+		showUpdateNoticePopup(false);
 		syncDarkEditorIframes(CURRENT_THEME);
 	}
 

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         KF 绯月论坛经典旧版界面（融合 KFOnline 助手）
 // @namespace    https://bbs.kfpromax.com/
-// @version      2.3.3
+// @version      2.3.4
 // @description  还原绯月论坛电脑版与手机版经典旧版界面，支持自定义背景（兼容护眼扩展）与小游戏自动折叠；融合 KFOnline 助手常用功能，可在油猴菜单一键开关避让原版插件。
 // @author       Saito-Sakuya
 // @license      MIT
@@ -139,10 +139,10 @@
 	var CURRENT_THEME = loadTheme();
 
 	/* 脚本版本与本次更新日志（右上角更新提示弹窗） */
-	var SCRIPT_VERSION = '2.3.3';
+	var SCRIPT_VERSION = '2.3.4';
 	var LAST_VER_STORAGE_KEY = 'kf_classic_last_ver_v1';
 	var CURRENT_CHANGELOG = [
-		'修复长帖子楼层左侧栏中 ID / Lv / Fight 被拉伸推至底部的问题，恢复经典原版紧贴头像下方顶部对齐排版。'
+		'快捷导航新增「我的主题」入口（电脑版与手机版同步支持，自动关联当前登录账号 UID）。'
 	];
 
 	/* KFOnline 助手子功能配置 */
@@ -6979,6 +6979,9 @@ html body .k_tl_row.kfc-kfol-follow {
 							var navUl = document.querySelector('.topmenuo1');
 							if (navUl) mountFastNavMenu(navUl);
 						}
+						if (root.id === 'kf_information' || (root.querySelector && root.querySelector('#kf_information'))) {
+							syncMyTopicsLinks();
+						}
 					}
 					if (location.pathname === '/' || location.pathname === '/index.php') {
 						if (root.tagName === 'A' && root.parentNode && root.parentNode.classList && root.parentNode.classList.contains('indexlbtc')) {
@@ -8578,8 +8581,60 @@ html body .k_tl_row.kfc-kfol-follow {
 		return false;
 	}
 
+	var UID_CACHE_KEY = 'kf_classic_uid_v1';
+
+	function resolveMyTopicsHref() {
+		var u = getCurrentUserInfo();
+		if (u && u.uid) {
+			try { localStorage.setItem(UID_CACHE_KEY, u.uid); } catch (e) {}
+			return 'search.php?authorid=' + encodeURIComponent(u.uid);
+		}
+		var hasLoginEntry = !!document.querySelector('#kf_topuser a[href^="login.php"], #kf_information a[href^="login.php"], #top_thread a[href^="login.php"]');
+		if (hasLoginEntry) {
+			try { localStorage.removeItem(UID_CACHE_KEY); } catch (e) {}
+			return 'login.php';
+		}
+		try {
+			var cached = localStorage.getItem(UID_CACHE_KEY);
+			if (cached && /^\d+$/.test(cached)) {
+				return 'search.php?authorid=' + encodeURIComponent(cached);
+			}
+		} catch (e) {}
+		return 'javascript:;';
+	}
+
+	function syncMyTopicsLinks() {
+		var href = resolveMyTopicsHref();
+		var ids = ['kfc-kfol-fastnav-mytopics', 'kfc-m-fastnav-mytopics'];
+		for (var i = 0; i < ids.length; i++) {
+			var a = document.getElementById(ids[i]);
+			if (a) a.setAttribute('href', href);
+		}
+		return href;
+	}
+
+	function bindMyTopicsClick(a) {
+		if (!a) return;
+		a.addEventListener('click', function (e) {
+			var prev = a.getAttribute('href') || '';
+			var href = syncMyTopicsLinks();
+			if (!href || href === 'javascript:;') {
+				e.preventDefault();
+				showToast('请先登录后查看我的主题');
+			} else if (prev === 'javascript:;' && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
+				e.preventDefault();
+				window.location.href = href;
+			}
+		});
+	}
+
 	function mountFastNavMenu(navUl) {
-		if (!KFOL_ENABLED || !KFOL_CFG.fastNavMenu || !navUl || document.getElementById('kfc-kfol-fastnav')) return;
+		if (!KFOL_ENABLED || !KFOL_CFG.fastNavMenu || !navUl) return;
+		if (document.getElementById('kfc-kfol-fastnav')) {
+			syncMyTopicsLinks();
+			return;
+		}
+		var myTopicsHref = resolveMyTopicsHref();
 		var fnLi = document.createElement('li');
 		fnLi.id = 'kfc-kfol-fastnav';
 		fnLi.className = 'topmenuo3';
@@ -8592,11 +8647,13 @@ html body .k_tl_row.kfc-kfol-follow {
 				'<li><a href="kf_fw_ig_index.php">物品争夺</a></li>' +
 				'<li><a href="fyg_sjcdwj.php?go=play&amp;xl=2" target="_blank">咕咕镇</a></li>' +
 				'<li><a href="game2026_me.php">迎新对战档案</a></li>' +
+				'<li><a href="' + myTopicsHref + '" id="kfc-kfol-fastnav-mytopics">我的主题</a></li>' +
 				'<li><a href="profile.php?action=favor">我的收藏夹</a></li>' +
 				'<li><a href="message.php">我的短消息</a></li>' +
 				'<li><a href="hack.php?H_name=bank">贡献转账</a></li>' +
 				'<li><a href="javascript:;" id="kfc-kfol-fastnav-cfg">助手设置…</a></li>' +
 			'</ul>';
+		bindMyTopicsClick(fnLi.querySelector('#kfc-kfol-fastnav-mytopics'));
 		fnLi.querySelector('#kfc-kfol-fastnav-cfg').addEventListener('click', function (e) {
 			e.preventDefault();
 			openKfolDialog();
@@ -8914,7 +8971,10 @@ html body .k_tl_row.kfc-kfol-follow {
 			return;
 		}
 
-		if (document.getElementById('kfc-m-fastnav-tab')) return;
+		if (document.getElementById('kfc-m-fastnav-tab')) {
+			syncMyTopicsLinks();
+			return;
+		}
 
 		var tabLi = document.createElement('li');
 		tabLi.id = 'kfc-m-fastnav-tab';
@@ -8934,6 +8994,7 @@ html body .k_tl_row.kfc-kfol-follow {
 			'<a href="fyg_sjcdwj.php?go=play&amp;xl=2" target="_blank">咕咕镇</a>' +
 			'<a href="game2026_me.php">迎新档案</a>' +
 			'<a href="kf_share.php">最新共享</a>' +
+			'<a href="' + resolveMyTopicsHref() + '" id="kfc-m-fastnav-mytopics">我的主题</a>' +
 			'<a href="profile.php?action=favor">我的收藏</a>' +
 			'<a href="message.php">短消息</a>' +
 			'<a href="hack.php?H_name=bank">贡献转账</a>' +
@@ -8943,6 +9004,7 @@ html body .k_tl_row.kfc-kfol-follow {
 			'<button type="button" id="kfc-m-act-cfg">助手设置…</button>' +
 			'<a href="javascript:;" class="kfc-m-close" id="kfc-m-drawer-close">关闭快捷菜单</a>';
 		topmenu.appendChild(drawer);
+		bindMyTopicsClick(drawer.querySelector('#kfc-m-fastnav-mytopics'));
 
 		var tabLink = tabLi.querySelector('a');
 		function closeDrawer() {
@@ -8954,6 +9016,7 @@ html body .k_tl_row.kfc-kfol-follow {
 			e.stopPropagation();
 			if (topThread) topThread.style.display = 'none';
 			var willOpen = !drawer.classList.contains('kfc-open');
+			if (willOpen) syncMyTopicsLinks();
 			drawer.classList.toggle('kfc-open', willOpen);
 			tabLink.classList.toggle('kfc-m-navon', willOpen);
 		});

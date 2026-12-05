@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         KF 绯月论坛经典旧版界面（融合 KFOnline 助手）
 // @namespace    https://bbs.kfpromax.com/
-// @version      2.3.2
+// @version      2.3.3
 // @description  还原绯月论坛电脑版与手机版经典旧版界面，支持自定义背景（兼容护眼扩展）与小游戏自动折叠；融合 KFOnline 助手常用功能，可在油猴菜单一键开关避让原版插件。
 // @author       Saito-Sakuya
 // @license      MIT
@@ -139,11 +139,10 @@
 	var CURRENT_THEME = loadTheme();
 
 	/* 脚本版本与本次更新日志（右上角更新提示弹窗） */
-	var SCRIPT_VERSION = '2.3.2';
+	var SCRIPT_VERSION = '2.3.3';
 	var LAST_VER_STORAGE_KEY = 'kf_classic_last_ver_v1';
 	var CURRENT_CHANGELOG = [
-		'适配 12-02 帖子阅读页新版双栏结构与 12-05 版块列表新版表格，全面恢复经典布局、暗黑模式与助手功能（楼层号/多引/统计/买帖/屏蔽/关注）。',
-		'同步适配发帖页贡献红包块及关键词/收藏夹等内页样式。'
+		'修复长帖子楼层左侧栏中 ID / Lv / Fight 被拉伸推至底部的问题，恢复经典原版紧贴头像下方顶部对齐排版。'
 	];
 
 	/* KFOnline 助手子功能配置 */
@@ -1957,7 +1956,7 @@ html .k_floormain {
 	justify-content: space-between !important;
 	align-items: baseline !important;
 }
-.k_rdfloor .readidmsbottom:first-of-type { margin-top: auto !important; }
+.k_rdfloor .readidmsbottom:first-of-type { margin-top: 4px !important; }
 .k_rdfloor .k_uidlabel { font-size: 12px !important; color: #999999 !important; font-weight: bold !important; letter-spacing: 0 !important; }
 .k_rdfloor .k_uidval {
 	color: var(--kfc-floor-color, #353535) !important;
@@ -2187,6 +2186,7 @@ html .readtext.k_flr {
 .k_flr_rail {
 	position: relative;
 	flex: 0 0 184px !important;
+	align-self: flex-start;
 	width: 184px !important;
 	box-sizing: border-box;
 	display: flex !important;
@@ -2225,7 +2225,7 @@ html .readtext.k_flr {
 	gap: 6px;
 	width: 100%;
 	box-sizing: border-box;
-	margin-top: auto;
+	margin-top: 4px;
 	padding: 0 4px 2px;
 	line-height: 24px;
 	box-shadow: 0px 1px 2px -1px #999999;

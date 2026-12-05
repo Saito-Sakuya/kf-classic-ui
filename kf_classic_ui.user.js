@@ -7970,6 +7970,51 @@ html body .k_tl_row.kfc-kfol-follow {
 	 * ========================================================================= */
 	var kfolInitialized = false;
 
+	/* 多重引用摘要提取与编辑器写入（兼容第三方表情贴纸增强插件 Stickers_PlusPlus 可视化编辑） */
+	function extractCleanQuoteSnippet(contentEl) {
+		if (!contentEl) return '';
+		var clone = contentEl.cloneNode(true);
+		clone.querySelectorAll('fieldset, blockquote, .quote, .k_flr_kw, .k_gjcfs, .k_flr_hide, script, style').forEach(function (n) {
+			if (n.parentNode) n.parentNode.removeChild(n);
+		});
+		var txt = (clone.textContent || '').replace(/\s+/g, ' ').trim();
+		if (!txt) {
+			txt = (contentEl.textContent || '').replace(/\s+/g, ' ').trim();
+		}
+		txt = txt
+			.replace(/\[(?:attachment|upload)=\d+\]/gi, '[附件]')
+			.replace(/\[\/?(?:quote|code)\]/gi, '');
+		return txt.slice(0, 120);
+	}
+
+	function insertMultiQuotesToReply(ta, mqList) {
+		var quotes = mqList.map(function (item) {
+			return '[quote]引用 ' + item.floor + ' (' + item.author + '):\n' + item.snippet + '[/quote]\n';
+		}).join('\n');
+		if (!ta) {
+			copyTextSafe(quotes, '当前页无快速回复框，已将 ' + mqList.length + ' 条引用复制到剪贴板。');
+			return;
+		}
+		ta.value = (ta.value ? ta.value + '\n' : '') + quotes;
+		ta.dispatchEvent(new Event('input', { bubbles: true }));
+		ta.dispatchEvent(new Event('change', { bubbles: true }));
+		var sppEd = document.querySelector('.StickerPPHtmlEditer');
+		var sppPanel = sppEd ? (sppEd.closest('.StickerPPHtmlEditerP') || sppEd) : null;
+		var sppVisible = !!(sppPanel && getComputedStyle(sppPanel).display !== 'none');
+		if (sppVisible && sppEd) {
+			var htmlQuotes = mqList.map(function (item) {
+				return '<fieldset><legend>quote:</legend>引用 ' + escapeHtml(item.floor) + ' (' + escapeHtml(item.author) + '):<br>' + escapeHtml(item.snippet) + '</fieldset><br>';
+			}).join('');
+			sppEd.innerHTML += htmlQuotes;
+			sppEd.focus();
+			sppEd.scrollIntoView({ behavior: 'smooth', block: 'center' });
+		} else {
+			ta.focus();
+			ta.scrollIntoView({ behavior: 'smooth', block: 'center' });
+		}
+		showToast('已插入 ' + mqList.length + ' 条楼层引用到回复框。');
+	}
+
 	function showToast(text, duration) {
 		var old = document.getElementById('kfc-kfol-toast');
 		if (old) old.remove();
@@ -9349,17 +9394,7 @@ html body .k_tl_row.kfc-kfol-follow {
 				});
 				mqBar.querySelector('#kfc-mq-insert').addEventListener('click', function () {
 					var ta = document.querySelector('textarea[name="atc_content"]');
-					var quotes = mqList.map(function (item) {
-						return '[quote]引用 ' + item.floor + ' (' + item.author + '):\n' + item.snippet + '[/quote]\n';
-					}).join('\n');
-					if (ta) {
-						ta.value = (ta.value ? ta.value + '\n' : '') + quotes;
-						ta.focus();
-						ta.scrollIntoView({ behavior: 'smooth', block: 'center' });
-						showToast('已插入 ' + mqList.length + ' 条楼层引用到回复框。');
-					} else {
-						copyTextSafe(quotes, '当前页无快速回复框，已将 ' + mqList.length + ' 条引用复制到剪贴板。');
-					}
+					insertMultiQuotesToReply(ta, mqList);
 				});
 			}
 
@@ -9440,7 +9475,7 @@ html body .k_tl_row.kfc-kfol-follow {
 						var fid = floorEl.id || ('mfl_' + idx + '_' + floorLabel);
 						if (chk.checked) {
 							var contentEl = floorEl.querySelector('.k_read_content, .tpc_content');
-							var snippet = contentEl ? contentEl.innerText.replace(/\s+/g, ' ').trim().slice(0, 120) : '';
+							var snippet = extractCleanQuoteSnippet(contentEl);
 							mqList.push({ id: fid, floor: floorLabel, author: authorName, snippet: snippet });
 						} else {
 							mqList = mqList.filter(function (x) { return x.id !== fid; });
@@ -9996,17 +10031,7 @@ html body .k_tl_row.kfc-kfol-follow {
 					});
 					mqBar.querySelector('#kfc-mq-insert').addEventListener('click', function () {
 						var ta = document.querySelector('textarea[name="atc_content"]');
-						var quotes = mqList.map(function (item) {
-							return '[quote]引用 ' + item.floor + ' (' + item.author + '):\n' + item.snippet + '[/quote]\n';
-						}).join('\n');
-						if (ta) {
-							ta.value = (ta.value ? ta.value + '\n' : '') + quotes;
-							ta.focus();
-							ta.scrollIntoView({ behavior: 'smooth', block: 'center' });
-							showToast('已插入 ' + mqList.length + ' 条楼层引用到回复框。');
-						} else {
-							copyTextSafe(quotes, '当前页无快速回复框，已将 ' + mqList.length + ' 条引用复制到剪贴板。');
-						}
+						insertMultiQuotesToReply(ta, mqList);
 					});
 				}
 
@@ -10114,7 +10139,7 @@ html body .k_tl_row.kfc-kfol-follow {
 							var fid = floorEl.id || floorLabel;
 							if (chk.checked) {
 								var contentEl = floorEl.querySelector('.k_content, .k_flr_body');
-								var snippet = contentEl ? contentEl.innerText.replace(/\s+/g, ' ').trim().slice(0, 120) : '';
+								var snippet = extractCleanQuoteSnippet(contentEl);
 								mqList.push({ id: fid, floor: floorLabel, author: authorName, snippet: snippet });
 							} else {
 								mqList = mqList.filter(function (x) { return x.id !== fid; });
@@ -12917,12 +12942,26 @@ html body .k_tl_row.kfc-kfol-follow {
 		var mountAnchor = ta.parentNode;
 		if (mountAnchor) mountAnchor.insertBefore(helperBar, ta);
 
+		function applyTaValueWithSync(nextVal) {
+			var sppChk = document.querySelector('.realeditclick');
+			var sppEd = document.querySelector('.StickerPPHtmlEditer');
+			var sppPanel = sppEd ? (sppEd.closest('.StickerPPHtmlEditerP') || sppEd) : null;
+			var wasVisual = !!(sppChk && sppChk.checked && sppPanel && getComputedStyle(sppPanel).display !== 'none');
+			if (wasVisual) sppChk.click();
+			ta.value = nextVal;
+			ta.dispatchEvent(new Event('input', { bubbles: true }));
+			ta.dispatchEvent(new Event('change', { bubbles: true }));
+			if (wasVisual && !/\[(?:attachment|upload)=\d+\]/i.test(nextVal)) {
+				sppChk.click();
+			}
+		}
+
 		var restoreBtn = helperBar.querySelector('#kfc-bk-restore');
 		var clearBkBtn = helperBar.querySelector('#kfc-bk-clear');
 		if (restoreBtn && savedBackup) {
 			restoreBtn.addEventListener('click', function () {
 				if (ta.value.trim() && !confirm('当前输入框已有内容，确定用上次提交的备份覆盖吗？')) return;
-				ta.value = savedBackup.content || '';
+				applyTaValueWithSync(savedBackup.content || '');
 				if (titleInp && savedBackup.title && !titleInp.value.trim()) titleInp.value = savedBackup.title;
 				if (kwInp && savedBackup.kw && !kwInp.value.trim()) {
 					kwInp.value = savedBackup.kw;
@@ -12941,23 +12980,35 @@ html body .k_tl_row.kfc-kfol-follow {
 			});
 		}
 		helperBar.querySelector('#kfc-post-clean-bb').addEventListener('click', function () {
+			var sppEd = document.querySelector('.StickerPPHtmlEditer');
+			var sppChk = document.querySelector('.realeditclick');
+			var sppPanel = sppEd ? (sppEd.closest('.StickerPPHtmlEditerP') || sppEd) : null;
+			if (sppChk && sppChk.checked && sppPanel && getComputedStyle(sppPanel).display !== 'none') {
+				sppEd.dispatchEvent(new Event('blur', { bubbles: true }));
+			}
 			var before = ta.value || '';
 			var after = cleanQuoteUnpairedBBCode(before);
 			if (after === before) {
 				showToast('未检测到引用块内的不配对 BBCode。');
 			} else {
-				ta.value = after;
+				applyTaValueWithSync(after);
 				showToast('已清理引用块内的异常 BBCode！');
 			}
 		});
 		helperBar.querySelector('#kfc-post-fix-domain').addEventListener('click', function () {
+			var sppEd = document.querySelector('.StickerPPHtmlEditer');
+			var sppChk = document.querySelector('.realeditclick');
+			var sppPanel = sppEd ? (sppEd.closest('.StickerPPHtmlEditerP') || sppEd) : null;
+			if (sppChk && sppChk.checked && sppPanel && getComputedStyle(sppPanel).display !== 'none') {
+				sppEd.dispatchEvent(new Event('blur', { bubbles: true }));
+			}
 			var domainRe = /https?:\/\/(?:bbs\.|www\.)?(?:2dkf|9moe|kfgal|ddgal|9gal|99gal|2dgal|kfacg|ikfol|fygal|bakabbs|365gal|365galgame|kforz|kfmax|9shenmi|kfpromax|9dkf)\.com/gi;
 			var before = ta.value || '';
 			var after = before.replace(domainRe, location.origin);
 			if (after === before) {
 				showToast('正文中未发现需要替换的旧绯月站内域名。');
 			} else {
-				ta.value = after;
+				applyTaValueWithSync(after);
 				showToast('已将正文中的站内链接统一为 ' + location.origin);
 			}
 		});

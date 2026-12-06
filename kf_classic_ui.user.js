@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         KF 绯月论坛经典旧版界面（融合 KFOnline 助手）
 // @namespace    https://bbs.kfpromax.com/
-// @version      2.3.4
+// @version      2.3.5
 // @description  还原绯月论坛电脑版与手机版经典旧版界面，支持自定义背景（兼容护眼扩展）与小游戏自动折叠；融合 KFOnline 助手常用功能，可在油猴菜单一键开关避让原版插件。
 // @author       Saito-Sakuya
 // @license      MIT
@@ -139,10 +139,11 @@
 	var CURRENT_THEME = loadTheme();
 
 	/* 脚本版本与本次更新日志（右上角更新提示弹窗） */
-	var SCRIPT_VERSION = '2.3.4';
+	var SCRIPT_VERSION = '2.3.5';
 	var LAST_VER_STORAGE_KEY = 'kf_classic_last_ver_v1';
 	var CURRENT_CHANGELOG = [
-		'快捷导航新增「我的主题」入口（电脑版与手机版同步支持，自动关联当前登录账号 UID）。'
+		'左侧栏（最新被推帖 / 最新主题帖）新增标题关键词屏蔽，并支持本地零请求被动缓存：浏览首页、版块、帖子楼主及收藏夹时顺手记录 tid→作者，自动同步隐藏已见过屏蔽用户的左侧栏条目。',
+		'修复选择自定义纯色背景时，帖子页顶/底栏（.k_head / .k_rdhead）、回复框（.k_fastpost）、内页卡片及手机版对应容器仍保留默认米黄底色（#FFFBF4）的问题，现已全站同步随自定义纯色变色。'
 	];
 
 	/* KFOnline 助手子功能配置 */
@@ -3475,6 +3476,8 @@ html body .k_rdfloor.kfc-kfol-blocked,
 html body .k_thlist tr.kfc-kfol-blocked,
 html body .thread1 tr.kfc-kfol-blocked,
 html body .indexlbtc.kfc-kfol-blocked,
+html body .kf_ils .rightboxa a.kfc-kfol-blocked,
+html body .kf_ils .rightboxa a.kfc-kfol-blocked + br,
 html body .readlou.kfc-kfol-blocked,
 html body .k_read_floor.kfc-kfol-blocked,
 html body .k_midx.kfc-kfol-blocked,
@@ -6548,6 +6551,32 @@ html body .k_tl_row.kfc-kfol-follow {
 					'background-image: none !important;' +
 				'}'
 			);
+			if (isMobilePage) {
+				css.push(
+					'html body .k_tl_head, html body .k_read_head, html body .k_fp,' +
+					'html body .k_msg_tip, html body .k_att_row, html body .katt_row,' +
+					'html body .read_fds:not(.k_packetip), html body .k_read_content blockquote, html body blockquote,' +
+					'html body #smiliebox, html body .kfc-m-emoji-box, html body .indfield td,' +
+					'html body .topthread a[style*="FF6666" i],' +
+					'html body .kfc-kfol-dlg, html body .kfc-kfol-toast, html body .kfc-kfol-memo {' +
+						'background-color: ' + customColor + ' !important;' +
+					'}'
+				);
+			} else {
+				css.push(
+					'html body .k_head, html body .k_rdhead, html body .k_fastpost, html body .kf_flink,' +
+					'html body .k_g26_arena, html body .kshs_body, html body .k_gme .card,' +
+					'html body .k_msgbox, html body .k_prf, html body .k_msg, html body .k_pf,' +
+					'html body .k_gjc, html body .k_fav, html body .k_pm, html body .k_lv2_card,' +
+					'html body .katt_box, html body .kf_auth_box, html body .k_fav_catea, html body .k_pf_tab_adm,' +
+					'html body .kfc-kfol-dlg, html body .kfc-kfol-toast, html body .kfc-upd-box,' +
+					'html body .kfc-mybp-sum, html body .kfc-ig-qswap, html body .kfc-kfol-memo,' +
+					'html body .kfc-g26-btn:hover, html body .kfc-g26-link:hover,' +
+					'html body .kf_idx .indexlbtc a.kfc-kfol-end:hover, html body .indexlbtc a.kfc-kfol-end:hover {' +
+						'background-color: ' + customColor + ' !important;' +
+					'}'
+				);
+			}
 		}
 
 		var dimAlpha = Math.max(0, Math.min(80, Number(theme.bgDim) || 0)) / 100;
@@ -6982,6 +7011,12 @@ html body .k_tl_row.kfc-kfol-follow {
 						if (root.id === 'kf_information' || (root.querySelector && root.querySelector('#kf_information'))) {
 							syncMyTopicsLinks();
 						}
+					}
+					// 左侧栏（最新被推帖 / 最新主题帖）流式解析即刻过滤（标题关键词 + 本地被动缓存屏蔽用户）
+					if ((root.classList && (root.classList.contains('kf_ils') || (root.classList.contains('rightboxa') && !root.classList.contains('kfc-theme-box')))) ||
+						(root.tagName === 'A' && root.closest && root.closest('.kf_ils .rightboxa:not(.kfc-theme-box)')) ||
+						(root.querySelector && root.querySelector('.kf_ils .rightboxa:not(.kfc-theme-box)'))) {
+						filterSidebarThreads(root);
 					}
 					if (location.pathname === '/' || location.pathname === '/index.php') {
 						if (root.tagName === 'A' && root.parentNode && root.parentNode.classList && root.parentNode.classList.contains('indexlbtc')) {
@@ -8358,6 +8393,7 @@ html body .k_tl_row.kfc-kfol-follow {
 						'<label class="kfc-kfol-opt"><input type="checkbox" data-k="blockUserAtTips"> 屏蔽被拉黑用户的「被 @ 提醒」记录</label>' +
 						'<div class="kfc-kfol-inp-row"><label>屏蔽用户名</label><textarea rows="2" data-s="blockUsers" placeholder="逗号/换行分隔；支持版块限定如 用户名@fid:5,56 或 用户名@!fid:16；兼容旧版 KFOL JSON"></textarea></div>' +
 						'<div class="kfc-kfol-inp-row"><label>屏蔽标题关键词</label><input type="text" data-s="blockKeywords" placeholder="逗号分隔；支持正则 /词A.*词B/i 与版块限定 词@fid:5 或 词@!fid:16"></div>' +
+						'<div style="color:#777;font-size:11px;margin:-2px 0 6px;">说明：左侧栏（最新被推帖/最新主题帖）自动生效标题关键词屏蔽，并通过本地零请求被动缓存同步隐藏已浏览过的屏蔽用户帖子。</div>' +
 						'<div class="kfc-kfol-inp-row"><label>关注高亮用户</label><textarea rows="2" data-s="followUsers" placeholder="多个用逗号或换行分隔（兼容旧版 KFOL JSON）；首页、版块与帖子页均高亮显示"></textarea></div>' +
 						'<div class="kfc-kfol-inp-row"><label>关注高亮颜色</label><input type="color" id="kfc-kfol-follow-fc" style="width:38px;height:24px;padding:1px;border:1px solid #CCC;background:#FFF;cursor:pointer;"> <span class="kfc-color-hex" id="kfc-kfol-follow-fc-val">默认</span> <button type="button" class="kfc-mini-btn" id="kfc-kfol-follow-fc-reset">恢复默认</button></div>' +
 						'<div class="kfc-kfol-inp-row"><label>用户备注</label><textarea rows="2" data-s="userMemos" placeholder="每行一条：用户名=备注（也兼容旧版 KFOL 备注 JSON）"></textarea></div>' +
@@ -8581,6 +8617,154 @@ html body .k_tl_row.kfc-kfol-follow {
 		return false;
 	}
 
+	/* 左侧栏（最新被推帖 / 最新主题帖）关键词屏蔽 + 方案 A 零请求本地被动缓存（tid -> 作者 / fid） */
+	var TID_AUTHOR_CACHE_KEY = 'kf_classic_tid_author_v1';
+	var TID_AUTHOR_CACHE_MAX = 800;
+	var tidAuthorCache = null;
+	var tidAuthorCacheDirty = false;
+	var tidAuthorSaveTimer = null;
+	var sidebarRefilterTimer = null;
+
+	function loadTidAuthorCache() {
+		if (tidAuthorCache) return tidAuthorCache;
+		var map = Object.create(null);
+		var raw = null;
+		try {
+			raw = hasGM ? GM_getValue(TID_AUTHOR_CACHE_KEY, null) : null;
+			if (!raw && typeof localStorage !== 'undefined') {
+				raw = localStorage.getItem(TID_AUTHOR_CACHE_KEY);
+			}
+			var parsed = typeof raw === 'string' ? JSON.parse(raw) : (raw && typeof raw === 'object' ? raw : null);
+			if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+				var keys = Object.keys(parsed);
+				var start = keys.length > TID_AUTHOR_CACHE_MAX ? keys.length - TID_AUTHOR_CACHE_MAX : 0;
+				for (var i = start; i < keys.length; i++) {
+					var k = keys[i];
+					if (!/^t\d+$/.test(k)) continue;
+					var v = parsed[k];
+					if (typeof v === 'string' && v) {
+						map[k] = v;
+					} else if (Array.isArray(v) && typeof v[0] === 'string' && v[0]) {
+						map[k] = v[1] ? [v[0], String(v[1])] : v[0];
+					}
+				}
+			}
+		} catch (e) {}
+		tidAuthorCache = map;
+		return tidAuthorCache;
+	}
+
+	function flushTidAuthorCache() {
+		if (tidAuthorSaveTimer) {
+			clearTimeout(tidAuthorSaveTimer);
+			tidAuthorSaveTimer = null;
+		}
+		if (!tidAuthorCacheDirty || !tidAuthorCache) return;
+		tidAuthorCacheDirty = false;
+		var keys = Object.keys(tidAuthorCache);
+		if (keys.length > TID_AUTHOR_CACHE_MAX) {
+			var excess = keys.length - TID_AUTHOR_CACHE_MAX;
+			for (var i = 0; i < excess; i++) delete tidAuthorCache[keys[i]];
+		}
+		var str = '';
+		try { str = JSON.stringify(tidAuthorCache); } catch (e) { return; }
+		try { if (hasGM) GM_setValue(TID_AUTHOR_CACHE_KEY, str); } catch (e) {}
+		try { if (typeof localStorage !== 'undefined') localStorage.setItem(TID_AUTHOR_CACHE_KEY, str); } catch (e) {}
+	}
+
+	function scheduleTidAuthorSave() {
+		tidAuthorCacheDirty = true;
+		if (tidAuthorSaveTimer) return;
+		tidAuthorSaveTimer = setTimeout(flushTidAuthorCache, 180);
+	}
+
+	try { window.addEventListener('pagehide', flushTidAuthorCache); } catch (e) {}
+
+	function extractTidFromHref(href) {
+		var m = String(href || '').match(/[?&]tid=(\d+)/i);
+		return m ? m[1] : '';
+	}
+
+	function getTidAuthor(tid) {
+		if (!tid || !/^\d+$/.test(String(tid))) return null;
+		var cache = loadTidAuthorCache();
+		var val = cache['t' + tid];
+		if (!val) return null;
+		if (typeof val === 'string') return { u: val, f: '' };
+		if (Array.isArray(val) && val[0]) return { u: val[0], f: val[1] ? String(val[1]) : '' };
+		return null;
+	}
+
+	function scheduleSidebarRefilter() {
+		if (isMobilePage || sidebarRefilterTimer) return;
+		sidebarRefilterTimer = setTimeout(function () {
+			sidebarRefilterTimer = null;
+			filterSidebarThreads();
+		}, 0);
+	}
+
+	function recordTidAuthor(tid, author, fid) {
+		if (!KFOL_ENABLED) return;
+		var cleanTid = String(tid || '').trim();
+		var cleanAuthor = String(author || '').trim().toLowerCase();
+		var cleanFid = String(fid || '').trim();
+		if (!/^\d+$/.test(cleanTid) || !cleanAuthor) return;
+		var cache = loadTidAuthorCache();
+		var key = 't' + cleanTid;
+		var prev = cache[key];
+		var prevU = typeof prev === 'string' ? prev : (Array.isArray(prev) ? prev[0] : '');
+		var prevF = Array.isArray(prev) && prev[1] ? String(prev[1]) : '';
+		var nextF = cleanFid || prevF;
+		var changed = (prevU !== cleanAuthor) || (prevF !== nextF);
+		if (prev) delete cache[key];
+		cache[key] = nextF ? [cleanAuthor, nextF] : cleanAuthor;
+		if (changed || !prev) {
+			scheduleTidAuthorSave();
+		}
+		if (!isMobilePage && isBlockedUserInFid(cleanAuthor, nextF)) {
+			scheduleSidebarRefilter();
+		}
+	}
+
+	function filterSidebarLink(a) {
+		if (!KFOL_ENABLED || isMobilePage || !a) return;
+		var titEl = a.querySelector('.righttita');
+		var title = (titEl ? titEl.textContent : '') || a.getAttribute('title') || a.textContent || '';
+		var tid = extractTidFromHref(a.getAttribute('href'));
+		var cached = tid ? getTidAuthor(tid) : null;
+		var cachedUser = cached ? cached.u : '';
+		var cachedFid = cached ? cached.f : '';
+		var shouldBlock = false;
+		if (matchesBlockedKw(title, cachedFid)) {
+			shouldBlock = true;
+		} else if (cachedUser && isBlockedUserInFid(cachedUser, cachedFid)) {
+			shouldBlock = true;
+		}
+		a.classList.toggle('kfc-kfol-blocked', shouldBlock);
+	}
+
+	function filterSidebarThreads(root) {
+		if (!KFOL_ENABLED || isMobilePage) return;
+		var scope = root || document;
+		if (!scope || !scope.querySelectorAll) return;
+		if (scope.tagName === 'A' && scope.closest && scope.closest('.kf_ils .rightboxa:not(.kfc-theme-box)')) {
+			if (/[?&]tid=\d+/i.test(scope.getAttribute('href') || '')) filterSidebarLink(scope);
+			return;
+		}
+		var boxes = [];
+		if (scope.classList && scope.classList.contains('rightboxa') && !scope.classList.contains('kfc-theme-box') && scope.closest && scope.closest('.kf_ils')) {
+			boxes = [scope];
+		} else {
+			boxes = scope.querySelectorAll('.kf_ils .rightboxa:not(.kfc-theme-box)');
+		}
+		for (var i = 0; i < boxes.length; i++) {
+			var links = boxes[i].querySelectorAll('a[href*="read.php"]');
+			for (var j = 0; j < links.length; j++) {
+				filterSidebarLink(links[j]);
+			}
+		}
+	}
+
 	var UID_CACHE_KEY = 'kf_classic_uid_v1';
 
 	function resolveMyTopicsHref() {
@@ -8668,6 +8852,8 @@ html body .k_tl_row.kfc-kfol-follow {
 		row.dataset.kfcIdxDone = '1';
 		var uname = (a.getAttribute('uname') || '').trim().toLowerCase();
 		var title = a.getAttribute('title') || a.textContent || '';
+		var idxTid = extractTidFromHref(a.getAttribute('href'));
+		if (idxTid && uname) recordTidAuthor(idxTid, uname, '');
 		if (isBlockedUserInFid(uname, '') || matchesBlockedKw(title, '')) {
 			row.classList.add('kfc-kfol-blocked');
 			return;
@@ -8865,6 +9051,8 @@ html body .k_tl_row.kfc-kfol-follow {
 		var author = authorEl ? authorEl.textContent.trim().toLowerCase() : '';
 		var title = a.textContent || '';
 		var curFid = getCurrentPageFid();
+		var thrTid = extractTidFromHref(a.getAttribute('href'));
+		if (thrTid && author) recordTidAuthor(thrTid, author, curFid);
 		if (isBlockedUserInFid(author, curFid) || matchesBlockedKw(title, curFid)) {
 			tr.classList.add('kfc-kfol-blocked');
 			return;
@@ -9055,6 +9243,8 @@ html body .k_tl_row.kfc-kfol-follow {
 		var title = (a.getAttribute('title') || a.textContent || '').toLowerCase();
 		var metaText = meta ? meta.textContent.toLowerCase() : '';
 		var uname = (a.getAttribute('uname') || '').trim().toLowerCase();
+		var mIdxTid = extractTidFromHref(a.getAttribute('href'));
+		if (mIdxTid && uname) recordTidAuthor(mIdxTid, uname, '');
 		if (isBlockedUserInFid(uname, '') || matchesBlockedKw(title, '')) {
 			row.classList.add('kfc-kfol-blocked');
 			return;
@@ -9115,6 +9305,8 @@ html body .k_tl_row.kfc-kfol-follow {
 		var author = authorEl ? authorEl.textContent.trim().toLowerCase() : '';
 		var title = a.textContent || '';
 		var curMFid = getCurrentPageFid();
+		var mThrTid = extractTidFromHref(a.getAttribute('href'));
+		if (mThrTid && author) recordTidAuthor(mThrTid, author, curMFid);
 		if (isBlockedUserInFid(author, curMFid) || matchesBlockedKw(title, curMFid)) {
 			row.classList.add('kfc-kfol-blocked');
 			return;
@@ -9467,6 +9659,10 @@ html body .k_tl_row.kfc-kfol-follow {
 				var uidLink = floorEl.querySelector('.k_read_user a[href*="uid="]');
 				var authorName = unameEl ? unameEl.textContent.trim() : '';
 				var authorLower = authorName.toLowerCase();
+				var mLouEl = floorEl.querySelector('.k_read_lou');
+				if (tid && authorName && mLouEl && mLouEl.textContent.trim().indexOf('楼主') === 0) {
+					recordTidAuthor(tid, authorName, getCurrentPageFid());
+				}
 
 				if (authorLower && blockedUsers.indexOf(authorLower) !== -1) {
 					floorEl.classList.add('kfc-kfol-blocked');
@@ -9663,7 +9859,9 @@ html body .k_tl_row.kfc-kfol-follow {
 		KFOL_CFG[key] = next.join(', ');
 		saveKfolCfg(KFOL_CFG);
 		kfolBlockedUsers = parseList(KFOL_CFG.blockUsers).map(function (s) { return s.toLowerCase(); });
+		kfolBlockedUserRules = parseList(KFOL_CFG.blockUsers).map(parseScopedRule);
 		kfolFollowUsers = parseList(KFOL_CFG.followUsers).map(function (s) { return s.toLowerCase(); });
+		filterSidebarThreads();
 		return !exists;
 	}
 
@@ -10130,6 +10328,11 @@ html body .k_tl_row.kfc-kfol-follow {
 						floorLabel = floorSpan ? floorSpan.textContent.trim() : '';
 					}
 
+					// 被动缓存当前帖楼主（仅记录「楼主」/ 0楼，绝不把回帖人误记为楼主）
+					if (tid && authorName && floorLabel.indexOf('楼主') === 0) {
+						recordTidAuthor(tid, authorName, curReadFid);
+					}
+
 					// 屏蔽用户楼层（兼容全局与版块限定规则，同步隐藏楼层上方空白间隔 .readlou）
 					if (authorLower && (blockedUsers.indexOf(authorLower) !== -1 || isBlockedUserInFid(authorName, curReadFid))) {
 						floorEl.classList.add('kfc-kfol-blocked');
@@ -10308,6 +10511,24 @@ html body .k_tl_row.kfc-kfol-follow {
 					}
 				});
 			}
+
+			// 8.5 收藏夹被动记录 tid -> 作者/版块（零额外请求）
+			if (path === '/profile.php' && /[?&]action=favor\b/.test(location.search || '')) {
+				document.querySelectorAll('.k_fav_tbl tr.k_fav_r').forEach(function (tr) {
+					var titA = tr.querySelector('.k_fav_title a[href*="read.php"]');
+					var autA = tr.querySelector('.k_fav_author a');
+					var frmA = tr.querySelector('.k_fav_forum a[href*="fid="]');
+					if (!titA || !autA) return;
+					var favTid = extractTidFromHref(titA.getAttribute('href'));
+					var favFidM = frmA ? (frmA.getAttribute('href') || '').match(/[?&]fid=(\d+)/i) : null;
+					var favFid = favFidM ? favFidM[1] : '';
+					if (favTid) recordTidAuthor(favTid, autA.textContent.trim(), favFid);
+				});
+			}
+
+			// 8.6 兜底过滤左侧栏（最新被推帖 / 最新主题帖：关键词 + 本页/历史被动缓存屏蔽用户）
+			filterSidebarThreads();
+			flushTidAuthorCache();
 		}
 
 		// 9. 撰写回复/发帖时防误关页面（电脑版与手机版通用）

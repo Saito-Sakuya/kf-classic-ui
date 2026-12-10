@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         KF 绯月论坛经典旧版界面（融合 KFOnline 助手）
 // @namespace    https://bbs.kfpromax.com/
-// @version      2.3.5
+// @version      2.3.6
 // @description  还原绯月论坛电脑版与手机版经典旧版界面，支持自定义背景（兼容护眼扩展）与小游戏自动折叠；融合 KFOnline 助手常用功能，可在油猴菜单一键开关避让原版插件。
 // @author       Saito-Sakuya
 // @license      MIT
@@ -139,11 +139,11 @@
 	var CURRENT_THEME = loadTheme();
 
 	/* 脚本版本与本次更新日志（右上角更新提示弹窗） */
-	var SCRIPT_VERSION = '2.3.5';
+	var SCRIPT_VERSION = '2.3.6';
 	var LAST_VER_STORAGE_KEY = 'kf_classic_last_ver_v1';
 	var CURRENT_CHANGELOG = [
-		'左侧栏（最新被推帖 / 最新主题帖）新增标题关键词屏蔽，并支持本地零请求被动缓存：浏览首页、版块、帖子楼主及收藏夹时顺手记录 tid→作者，自动同步隐藏已见过屏蔽用户的左侧栏条目。',
-		'修复选择自定义纯色背景时，帖子页顶/底栏（.k_head / .k_rdhead）、回复框（.k_fastpost）、内页卡片及手机版对应容器仍保留默认米黄底色（#FFFBF4）的问题，现已全站同步随自定义纯色变色。'
+		'修复「自动领取每日神秘奖励」在开启后未生效的问题：现已改为任意已登录论坛页面自动触发（不再局限于首页），并统一按论坛北京时间（UTC+8）跨日与 00:20 前退避重试。',
+		'修复每日奖励接口异常、登录态失效或网络波动时误写当日已领标记导致全天锁死的问题，新增领取响应结果校验、多标签防并发锁及跨镜像域名状态同步。'
 	];
 
 	/* KFOnline 助手子功能配置 */
@@ -8258,6 +8258,14 @@ html body .k_tl_row.kfc-kfol-follow {
 		return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 	}
 
+	function getForumNowParts() {
+		var d = new Date(Date.now() + 8 * 3600 * 1000);
+		return {
+			dateStr: d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0'),
+			minutesOfDay: d.getUTCHours() * 60 + d.getUTCMinutes()
+		};
+	}
+
 	function copyTextSafe(text, okMsg) {
 		if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
 			navigator.clipboard.writeText(text).then(function () {
@@ -8308,34 +8316,178 @@ html body .k_tl_row.kfc-kfol-follow {
 				if (mUser && !name) name = mUser.textContent.trim();
 			}
 		}
-		return { name: name, uid: uid, loggedIn: !!(uid || (isMobilePage && document.querySelector('#top_thread a[href^="login.php?action=quit"]'))) };
+		var hasDesktopQuit = !!document.querySelector('#kf_information a[href*="login.php?action=quit"]');
+		var hasMobileQuit = !!document.querySelector('#top_thread a[href*="login.php?action=quit"]');
+		return { name: name, uid: uid, loggedIn: !!(uid || hasDesktopQuit || (isMobilePage && hasMobileQuit)) };
 	}
 
-	function runDailyBonus(manual) {
-		var today = getTodayStr();
-		var lastKey = 'kf_classic_kfol_bonus_date';
-		if (!manual) {
-			try {
-				if (localStorage.getItem(lastKey) === today) return;
-			} catch (e) {}
+	var DAILY_BONUS_STATE_KEY = 'kf_classic_kfol_bonus_state_v2';
+
+	function loadDailyBonusMap() {
+		var map = null;
+		try {
+			var raw = hasGM ? GM_getValue(DAILY_BONUS_STATE_KEY, null) : null;
+			if (!raw && typeof localStorage !== 'undefined') {
+				raw = localStorage.getItem(DAILY_BONUS_STATE_KEY);
+			}
+			if (typeof raw === 'string' && raw) map = JSON.parse(raw);
+			else if (raw && typeof raw === 'object') map = raw;
+		} catch (e) {}
+		return (map && typeof map === 'object' && !Array.isArray(map)) ? map : {};
+	}
+
+	function saveDailyBonusMap(map) {
+		var str = JSON.stringify(map || {});
+		try {
+			if (hasGM) GM_setValue(DAILY_BONUS_STATE_KEY, str);
+		} catch (e) {}
+		try {
+			if (typeof localStorage !== 'undefined') localStorage.setItem(DAILY_BONUS_STATE_KEY, str);
+		} catch (e) {}
+	}
+
+	function getDailyBonusUserKey(userOpt) {
+		var u = userOpt || getCurrentUserInfo();
+		return (u && u.uid) ? ('u' + u.uid) : 'default';
+	}
+
+	function updateDailyBonusState(userKey, patch) {
+		var map = loadDailyBonusMap();
+		var cur = (map[userKey] && typeof map[userKey] === 'object') ? map[userKey] : {};
+		map[userKey] = Object.assign({}, cur, patch);
+		// 仅保留最近少量账号记录，避免冗余膨胀
+		var keys = Object.keys(map);
+		if (keys.length > 10) {
+			for (var i = 0; i < keys.length - 10; i++) delete map[keys[i]];
 		}
-		fetch('kf_growup.php?t=' + Date.now(), { credentials: 'include' })
-			.then(function (r) { return r.text(); })
-			.then(function (html) {
-				var m = html.match(/href="(kf_growup\.php\?ok=3&(?:amp;)?safeid=[^"]+)"/i);
-				if (m) {
-					var claimUrl = m[1].replace(/&amp;/g, '&');
-					return fetch(claimUrl, { credentials: 'include' }).then(function () {
-						try { localStorage.setItem(lastKey, today); } catch (e) {}
-						var rewardMatch = html.match(/你可以领取\s*([^<]+)/);
-						showToast('KFOnline 助手：已自动领取今日神秘奖励' + (rewardMatch ? '（' + rewardMatch[1].replace(/请点击这里/g, '').trim() + '）' : '！'), 5000);
-					});
+		saveDailyBonusMap(map);
+	}
+
+	function clearDailyBonusBackoff(userOpt) {
+		var userKey = getDailyBonusUserKey(userOpt);
+		var map = loadDailyBonusMap();
+		if (map[userKey]) {
+			delete map[userKey];
+			saveDailyBonusMap(map);
+		}
+	}
+
+	function extractDailyBonusClaimInfo(html) {
+		var href = '';
+		var rewardText = '';
+		try {
+			var doc = new DOMParser().parseFromString(html, 'text/html');
+			var links = doc.querySelectorAll('a[href*="kf_growup.php"]');
+			for (var i = 0; i < links.length; i++) {
+				var rawHref = (links[i].getAttribute('href') || '').trim();
+				if (!rawHref) continue;
+				var resolved = new URL(rawHref, location.origin + '/');
+				if (/\/kf_growup\.php$/i.test(resolved.pathname) &&
+					resolved.searchParams.get('ok') === '3' &&
+					resolved.searchParams.get('safeid')) {
+					href = resolved.pathname.replace(/^\/+/, '') + resolved.search;
+					rewardText = (links[i].textContent || '').trim();
+					break;
+				}
+			}
+		} catch (e) {}
+		if (!href) {
+			var m = html.match(/href=["']([^"']*kf_growup\.php\?(?:ok=3&(?:amp;)?safeid=[^"'&\s]+|safeid=[^"'&\s]+&(?:amp;)?ok=3)[^"']*)["']/i);
+			if (m) {
+				href = m[1].replace(/&amp;/g, '&').replace(/^\/+/, '');
+				var rm = html.match(/你可以领取\s*([^<]+)/);
+				if (rm) rewardText = rm[1].trim();
+			}
+		}
+		if (rewardText) {
+			rewardText = rewardText.replace(/^你可以领取\s*/, '').replace(/请点击这里/g, '').trim();
+		}
+		return href ? { href: href, rewardText: rewardText } : null;
+	}
+
+	function runDailyBonus(manual, userOpt) {
+		var nowMs = Date.now();
+		var forumNow = getForumNowParts();
+		var today = forumNow.dateStr;
+		var userKey = getDailyBonusUserKey(userOpt);
+
+		if (!manual) {
+			var st = loadDailyBonusMap()[userKey];
+			if (st) {
+				if (st.doneDate === today) return;
+				if (st.nextTryAt && nowMs < st.nextTryAt) return;
+			}
+			// 写入 60 秒并发锁，避免多标签同时打开时重复请求
+			updateDailyBonusState(userKey, { nextTryAt: nowMs + 60 * 1000 });
+		}
+
+		var growupUrl = location.origin + '/kf_growup.php?t=' + Date.now();
+		fetch(growupUrl, { credentials: 'same-origin', cache: 'no-store' })
+			.then(function (r) {
+				if (!r.ok) throw new Error('HTTP ' + r.status);
+				var finalUrl = r.url || '';
+				return r.text().then(function (html) {
+					return { html: html, finalUrl: finalUrl };
+				});
+			})
+			.then(function (res) {
+				var html = res.html || '';
+				if (/\/login\.php\b/i.test(res.finalUrl) || /name=["']pwpwd["']/i.test(html)) {
+					updateDailyBonusState(userKey, { nextTryAt: Date.now() + 5 * 60 * 1000 });
+					if (manual) showToast('KFOnline 助手：未检测到登录状态，请先登录后再领取。');
+					return;
+				}
+
+				var claimInfo = extractDailyBonusClaimInfo(html);
+				if (claimInfo) {
+					var sep = claimInfo.href.indexOf('?') === -1 ? '?' : '&';
+					var claimUrl = location.origin + '/' + claimInfo.href.replace(/^\/+/, '') + sep + 't=' + Date.now();
+					return fetch(claimUrl, { credentials: 'same-origin', cache: 'no-store' })
+						.then(function (r2) {
+							if (!r2.ok) throw new Error('HTTP ' + r2.status);
+							var finalClaimUrl = r2.url || '';
+							return r2.text().then(function (claimHtml) {
+								return { claimHtml: claimHtml, finalClaimUrl: finalClaimUrl };
+							});
+						})
+						.then(function (claimRes) {
+							var claimHtml = claimRes.claimHtml || '';
+							var isLoginOrErr = /\/login\.php\b/i.test(claimRes.finalClaimUrl) ||
+								/name=["']pwpwd["']|安全码错误|错误的安全码|安全验证失败|还未登录|请先登录|操作过于频繁/i.test(claimHtml);
+							var isSuccess = !isLoginOrErr && /领取成功|今天的每日奖励已经领过了|每日奖励[^<]{0,20}已经领过/i.test(claimHtml);
+							if (isSuccess) {
+								updateDailyBonusState(userKey, { doneDate: today, nextTryAt: 0 });
+								if (location.pathname === '/kf_growup.php') {
+									document.querySelectorAll('a[href*="kf_growup.php"][href*="ok=3"]').forEach(function (a) {
+										a.setAttribute('href', 'javascript:;');
+										a.textContent = '今天的每日奖励已经领过了（已由助手自动领取）。';
+									});
+								}
+								showToast(
+									'KFOnline 助手：已自动领取今日神秘奖励' + (claimInfo.rewardText ? '（' + claimInfo.rewardText + '）' : '！'),
+									5000
+								);
+							} else {
+								updateDailyBonusState(userKey, { nextTryAt: Date.now() + 5 * 60 * 1000 });
+								if (manual) showToast('KFOnline 助手：领取请求未返回成功提示，请稍后重试或手动前往神秘奖励页确认。', 4500);
+							}
+						});
+				} else if (/今天的每日奖励已经领过了|每日奖励[^<]{0,20}已经领过/i.test(html)) {
+					// 北京时间 00:00~00:19 可能尚未完成跨日结算，短退避 10 分钟；00:20 后确认今日已领
+					if (forumNow.minutesOfDay >= 20) {
+						updateDailyBonusState(userKey, { doneDate: today, nextTryAt: 0 });
+					} else {
+						updateDailyBonusState(userKey, { nextTryAt: Date.now() + 10 * 60 * 1000 });
+					}
+					if (manual) showToast('KFOnline 助手：今日神秘奖励已领取。');
 				} else {
-					try { localStorage.setItem(lastKey, today); } catch (e) {}
-					if (manual) showToast('KFOnline 助手：今日神秘奖励已领取或暂无可领奖励。');
+					// 页面异常（如临时维护/风控页/结构未加载）：绝不写死当日已领，5 分钟后自动重试
+					updateDailyBonusState(userKey, { nextTryAt: Date.now() + 5 * 60 * 1000 });
+					if (manual) showToast('KFOnline 助手：未能识别神秘奖励页面状态，请稍后重试或手动前往神秘奖励页查看。', 4500);
 				}
 			})
 			.catch(function () {
+				updateDailyBonusState(userKey, { nextTryAt: Date.now() + 5 * 60 * 1000 });
 				if (manual) showToast('KFOnline 助手：领取每日奖励请求失败，请稍后重试。');
 			});
 	}
@@ -8357,7 +8509,7 @@ html body .k_tl_row.kfc-kfol-follow {
 					'<fieldset><legend>全站与导航</legend>' +
 						'<label class="kfc-kfol-opt"><input type="checkbox" data-k="navBarAlwaysTop"> 顶部导航栏滚动吸顶</label>' +
 						'<label class="kfc-kfol-opt"><input type="checkbox" data-k="fastNavMenu"> 顶部添加「快捷导航」菜单</label>' +
-						'<label class="kfc-kfol-opt"><input type="checkbox" data-k="autoDailyBonus"> 自动领取每日神秘奖励（每日一次）</label>' +
+						'<label class="kfc-kfol-opt"><input type="checkbox" data-k="autoDailyBonus"> 自动领取每日神秘奖励（每日一次，任意已登录页面自动检测）</label>' +
 						'<label class="kfc-kfol-opt"><input type="checkbox" data-k="batchOpenBox"> 物品争夺全套增强（开盒一条龙/熔炼/出售/配点/光环/商店/排行）</label>' +
 						'<label class="kfc-kfol-opt"><input type="checkbox" data-k="igAlwaysOpenPoint"> 争夺首页默认展开个人属性与配点区</label>' +
 						'<label class="kfc-kfol-opt"><input type="checkbox" data-k="selfRateEnhance"> 自助评分体积错标高亮/警告与负倒计时自动刷新</label>' +
@@ -8541,8 +8693,12 @@ html body .k_tl_row.kfc-kfol-follow {
 			next.followUsers = parseList(next.followUsers).join(', ');
 			next.userMemos = formatMemoMap(parseMemoMap(next.userMemos));
 			if (next.perPageFloorNum < 5) next.perPageFloorNum = 20;
+			var wasAutoDailyBonus = !!KFOL_CFG.autoDailyBonus;
 			KFOL_CFG = next;
 			saveKfolCfg(KFOL_CFG);
+			if (next.autoDailyBonus && !wasAutoDailyBonus) {
+				clearDailyBonusBackoff();
+			}
 			location.reload();
 		});
 	}
@@ -10548,9 +10704,11 @@ html body .k_tl_row.kfc-kfol-follow {
 			}
 		}
 
-		// 10. 自动领取每日神秘奖励（如用户在助手设置中手动开启，电脑版与手机版通用）
-		if (KFOL_CFG.autoDailyBonus && user.loggedIn && (path === '/' || path === '/index.php')) {
-			runDailyBonus(false);
+		// 10. 自动领取每日神秘奖励（如用户在助手设置中手动开启，电脑版与手机版任意已登录页面通用）
+		var isSkipDailyBonusPath = /^\/(login|register|findme)\.php$/i.test(path) ||
+			(path === '/kf_growup.php' && /[?&]ok=/i.test(location.search || ''));
+		if (KFOL_CFG.autoDailyBonus && user.loggedIn && !isSkipDailyBonusPath) {
+			runDailyBonus(false, user);
 		}
 
 		// 11. 物品争夺全套增强（我的物品 / 争夺首页 / 战力光环 / 物品商店 / 争夺排行）
